@@ -1,0 +1,10 @@
+---
+name: ai-starter
+description: Démarre un nouveau projet logiciel avec le kit AI Production Starter (Léger, Production, Entreprise), choix guidé, création du dépôt local et bootstrap GStack/Spec Kit. Ne pas utiliser pour une simple évolution d'un projet existant.
+---
+# Démarrage guidé d'un nouveau projet
+
+1. Demande uniquement les choix manquants : profil (Léger, Production, Entreprise ; propose Entreprise pour métier complexe/données sensibles), nom/emplacement du nouveau dossier, agent si non identifié. Explique brièvement les différences avec profiles.json. Ne demande pas encore les détails métier. Ne réduis pas un profil pour contourner un contrôle.
+2. Utilise le script launcher.py situé **dans ce dossier de skill** (résous son chemin depuis le skill chargé), avec les arguments explicites `new --profile light|production|enterprise --agent codex|claude --path CHEMIN`. Passe les arguments sans concaténer du shell non échappé. Le script crée un dossier neuf, les politiques et skills locaux, et un Git local. Il refuse un dossier existant. Ne pas ajouter --launch depuis une conversation d'agent : le CLI imbriqué ne crée pas une conversation dans l'app. Ne pas modifier le projet courant, ni publier de repo. Si le sandbox interdit la création du dossier, demander l'autorisation minimale ou donner la commande à exécuter par l'utilisateur.
+3. Affiche le chemin, le profil et l'agent. Demande à l'utilisateur d'ouvrir ce dossier comme nouveau projet/session de son agent, puis d'invoquer `$starter-bootstrap` (Codex) ou `/starter-bootstrap` (Claude), ou d'envoyer « Lis FIRST-PROMPT.md et applique-le. ». L'agent du nouveau projet effectuera le bootstrap réel, puis lui demandera le besoin métier. Ne prétends pas avoir ouvert une autre conversation si tu ne l'as pas fait.
+4. Ne jamais installer GStack ou Spec Kit automatiquement à partir de ce skill global ; la procédure de bootstrap projet demande les autorisations et contrôle la provenance. Respecter les restrictions de données et de sandbox. Version du bundle : 0.2.1.

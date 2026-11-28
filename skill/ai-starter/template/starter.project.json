@@ -1,0 +1,15 @@
+{
+  "starter_version": "0.2.1",
+  "profile": "enterprise",
+  "stage": "starter",
+  "project_name": null,
+  "stack": null,
+  "hosting": null,
+  "tools": {
+    "gstack": null,
+    "spec_kit": null,
+    "claude_code": null,
+    "codex": null
+  },
+  "agent": "codex"
+}

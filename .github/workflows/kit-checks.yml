@@ -1,0 +1,22 @@
+name: Kit checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v tests_launcher
+      - run: python3 starter.py new --profile enterprise --agent codex --path "$RUNNER_TEMP/generated" --no-git
+      - run: python3 -m unittest discover -s tests/starter -v
+        working-directory: ${{ runner.temp }}/generated
+      - run: node scripts/test_hook.cjs
+        working-directory: ${{ runner.temp }}/generated

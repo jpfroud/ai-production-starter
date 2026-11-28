@@ -1,0 +1,14 @@
+{
+  "light": {
+    "label": "Léger",
+    "policy": "Pour outils modestes à faible risque, prototypes évolutifs. Toutes les règles de base (GStack, dépendances maintenues et automatisées, lockfile, CI bloquante, SCA, détection de secrets, tests critiques, autorisation prod) restent. Spec Kit est installé ; utiliser une spec courte pour les changements significatifs ; plan/tâches/analyse proportionnés, pas de documents artificiels. Revue indépendante et tests de charge, SAST/DAST, SBOM et provenance selon exposition/risque ; scanner l'image si conteneur. Architecture simple et documenter les décisions irréversibles. Sauvegarde/restauration si données utiles, procédure de mise à jour et rollback. Aucun transfert réel non approuvé. Si une application devient sensible, recommander Production ou Entreprise avant de poursuivre."
+  },
+  "production": {
+    "label": "Production",
+    "policy": "Pour produit destiné à des utilisateurs réels. Toutes les règles de base sont obligatoires. Spec Kit complet pour les fonctionnalités significatives, GStack revue/QA, revue indépendante de ces changements, tests unitaires/intégration/E2E critiques et erreurs. SCA, SAST, secrets, scan des images si applicable, SBOM, contrôle périodique des artefacts déployés et provenance adaptée. Préproduction, rollback, sauvegarde/restauration si données persistées, logs/alertes et responsable de maintenance. ASVS et threat model proportionnés à la sensibilité ; DAST, architecture automatisée, performance et accessibilité selon risques et objectifs. Les formalités Entreprise (registre complet, SLO/RTO/RPO, revue sécurité séparée) sont requises si le risque le justifie, sinon documenter hors périmètre. Promotion prod humaine."
+  },
+  "enterprise": {
+    "label": "Entreprise",
+    "policy": "Appliquer intégralement la constitution, le contrat CI/CD, le cycle SDD, la politique sécurité et les checklists Entreprise du dépôt. GStack obligatoire, revue indépendante des changements significatifs et revue sécurité dédiée des changements sensibles, preuves, threat model, ASVS niveau 2 pour web selon risque, contrôles d'architecture, droits, invariants, scans, SBOM, provenance, restauration et préproduction. SLO/RTO/RPO, responsabilité d'exploitation, audit et validation humaine. DAST autorisé et performance selon les objectifs et surface. Pas de développement métier dans Codex sans accord explicite sur la limite d'enforcement GStack ; la CI et le sandbox demeurent des barrières distinctes."
+  }
+}
