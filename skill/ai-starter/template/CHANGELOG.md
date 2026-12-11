@@ -1,3 +1,8 @@
+# Non publié — Garde-fou GStack au choix de la personne
+
+- Le garde-fou GStack des commandes destructives n'est plus imposé : actif par défaut, la personne peut le couper elle-même (`docs/engineering/bootstrap.md`).
+- Les agents évitent les commandes locales qui demandent une confirmation (`AGENTS.md`).
+
 # 0.2.1 — Distribution Git
 
 - Template source versionné et copié directement par le lanceur. Aucun changement de politique des profils.
