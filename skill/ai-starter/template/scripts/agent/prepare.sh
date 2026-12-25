@@ -53,17 +53,21 @@ dependencies() { # verrous à la racine ou un dossier plus bas
 }
 
 push_check() {
-  local hook
+  local hook file call='[ ! -f .githooks/pre-push ] || bash .githooks/pre-push "$@"'
   hook=$(git rev-parse --git-path hooks)/pre-push || return 1
-  if grep -qs '\.githooks/pre-push' "$hook"; then echo "actif"; return 0; fi
-  if [ -e "$hook" ] || [ -n "$(git config core.hooksPath)" ]; then
-    echo "NON ACTIVÉ : d'autres hooks Git sont en place ; vérifier que $hook appelle .githooks/pre-push"
-    return 0
+  file=$hook
+  [ "$(git config core.hooksPath)" != .husky/_ ] || file=.husky/pre-push # Husky régénère l'autre
+  if [ ! -e "$hook" ] && [ -z "$(git config core.hooksPath)" ]; then
+    # Un seul hook, posé hors du dépôt : avec core.hooksPath, ouvrir la branche d'un inconnu activerait tous les siens.
+    mkdir -p "$(dirname "$hook")" && printf '%s\n' '#!/bin/sh' \
+      '[ -f .githooks/pre-push ] || echo "Branche sans contrôle des secrets : poussée non vérifiée." >&2' \
+      "$call || exit 1" >"$hook" && chmod +x "$hook" && echo "activé"
+  elif [ -x "$hook" ] && grep -qsxF -e "$call || exit 1" -e "$call </dev/null || exit 1" "$file"; then
+    echo "actif"
+  else
+    # </dev/null : la liste de ce qui part reste entière pour les autres commandes du hook, comme Git LFS.
+    echo "NON ACTIVÉ : d'autres hooks Git sont en place. Ajouter en tête de $file, sous la ligne « #! » : $call </dev/null || exit 1"
   fi
-  # Un seul hook, posé hors du dépôt : avec core.hooksPath, ouvrir la branche d'un inconnu activerait tous les siens.
-  mkdir -p "$(dirname "$hook")" &&
-    printf '#!/bin/sh\n[ ! -f .githooks/pre-push ] || exec bash .githooks/pre-push "$@"\n' >"$hook" &&
-    chmod +x "$hook" && echo "activé"
 }
 
 pin() { # outil, champ : tag ou commit fixé dans starter.project.json, vide si absent

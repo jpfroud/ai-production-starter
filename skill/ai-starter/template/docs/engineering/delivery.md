@@ -18,7 +18,7 @@ Garder la CI d'une PR courte : lots de tests en parallèle, contrôles longs pla
 
 ## Fusion automatique
 
-C'est une option, au niveau `autonomous-merge` seulement. Conditions dans `autonomy.md`. Sur GitHub, le blocage par `CI Success` et la fusion automatique native existent pour les dépôts publics ; pour un dépôt privé, il faut une offre payante. Sans eux, l'agent vérifie lui-même le résultat de la CI sur le dernier commit, juste avant de fusionner, et le dit dans la PR.
+C'est une option, au niveau `autonomous-merge` seulement. Conditions dans `autonomy.md`. Sur GitHub, les contrôles obligatoires et la fusion automatique native existent pour les dépôts publics ; pour un dépôt privé, il faut une offre payante. La fusion native n'attend que les contrôles obligatoires : `CI Success` et les deux de `Starter checks` doivent l'être. Sans ces protections, l'agent vérifie lui-même tous les contrôles du dernier commit, juste avant de fusionner, et le dit dans la PR.
 
 ## Bouton de préversion
 

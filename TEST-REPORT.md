@@ -5,7 +5,7 @@ Le 25 décembre 2026. La CI du dépôt rejoue les tests automatiques à chaque P
 ## Tests automatiques
 
 - **Lanceur** (`tests_launcher`, 19 tests) : chaque combinaison de profil, d'agent et d'autonomie, dossier existant refusé, dépôt cloné vide accepté, choix guidé, installation du skill sans écrasement, classement de `compare` et absence d'écriture, empreinte du modèle et refus de réécrire celle d'une version publiée, fichiers cités réellement livrés.
-- **Outils du modèle** (`tests_template`, 23 tests) : contrôles de chaque projet généré ; préparation d'une session, reprise après échec, version et commit de GStack et de Spec Kit (doublures) ; secret tiré au sort refusé à la poussée et jamais affiché, y compris dans une fusion, vers un second dépôt distant ou marqué « à ignorer ».
+- **Outils du modèle** (`tests_template`, 26 tests) : contrôles de chaque projet généré ; préparation d'une session, reprise après échec, version et commit de GStack et de Spec Kit (doublures) ; secret tiré au sort refusé à la poussée et jamais affiché, y compris dans une fusion, vers un autre dépôt distant, derrière un réglage de Git ou de gitleaks qui le cacherait, ou à travers le hook d'un autre outil.
 - **Projet généré** (`tests/starter`, 26 tests) : structure, tailles des documents, exceptions, corrections, agrégat de CI.
 - Mêmes tests sur une console qui n'est pas en UTF-8, et avec Python 3.11. Linux, Windows et macOS dans la CI.
 
@@ -16,7 +16,8 @@ Le 25 décembre 2026. La CI du dépôt rejoue les tests automatiques à chaque P
 - Hook de démarrage lancé par Claude Code 2.1.358 (`claude --init-only`) : compte rendu accepté, skills rechargés.
 - `compare` sur deux projets existants nés de la 0.2.1 : aucun fichier modifié.
 - Repli du contrôle des secrets avec un Git antérieur à 2.36, simulé ; refus du lanceur avec un vrai Python 3.9.
-- Quinze garde-fous retirés un par un dans une copie : le test prévu échoue à chaque fois.
+- Vingt-six garde-fous retirés un par un dans une copie : le test prévu échoue à chaque fois.
+- Relectures par des agents indépendants en lecture seule ; aucune personne n'a relu le détail.
 
 ## Pas essayé
 

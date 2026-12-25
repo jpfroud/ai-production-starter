@@ -32,13 +32,13 @@ Valeurs de départ du kit, à ajuster avec la personne. Ce ne sont pas des limit
 
 ## Deux lots en parallèle
 
-Interfaces figées avant de commencer, une zone de fichiers par lot, un seul écrivain par fichier, une branche par lot. Les fichiers communs (dépendances, migrations, traductions) ont un seul lot propriétaire. `current.md` revient au pilotage : chaque lot note son état et ses questions dans sa fiche, le pilotage les y reporte. Intégrer un lot à la fois, avec les tests.
+Interfaces figées avant de commencer, une zone de fichiers par lot, un seul écrivain par fichier, une branche par lot. Les fichiers communs (dépendances, migrations, traductions) ont un seul lot propriétaire. Pendant ce temps, seul le pilotage écrit `current.md` : chaque lot note son état et ses questions dans sa fiche, et le pilotage les y reporte. Intégrer un lot à la fois, avec les tests.
 
 ## Pause avant la limite
 
 1. Ne plus rien lancer ; laisser finir ce qui s'achève en quelques minutes.
 2. Enregistrer et pousser la branche de travail si l'autonomie le permet, même inachevée, en le disant dans le message.
-3. Écrire dans la fiche l'état réel, les tests en échec et la prochaine action exacte ; mettre à jour `current.md`.
+3. Écrire dans la fiche l'état réel, les tests en échec et la prochaine action exacte ; mettre à jour `current.md`, sauf si d'autres lots sont ouverts.
 4. Reprendre dans une session neuve, à partir de ces deux fichiers.
 
 ## Fin de lot

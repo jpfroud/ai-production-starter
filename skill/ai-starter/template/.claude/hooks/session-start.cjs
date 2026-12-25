@@ -1,4 +1,4 @@
-// Prépare un conteneur cloud neuf. Sur un poste de travail, ne fait rien : seule la personne y lance prepare.sh.
+// Prépare un conteneur cloud neuf. Sur un poste de travail, ne fait rien : prepare.sh s'y lance à la main.
 'use strict';
 if (process.env.CLAUDE_CODE_REMOTE !== 'true') process.exit(0);
 const {spawnSync} = require('node:child_process');

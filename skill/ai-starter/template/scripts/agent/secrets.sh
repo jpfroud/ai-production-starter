@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cherche des secrets dans les commits absents de tout dépôt distant : après « git commit », avant « git push ».
 #   bash scripts/agent/secrets.sh                   la branche courante
-#   bash scripts/agent/secrets.sh COMMIT DISTANT    ce qu'une poussée de ce commit apprendrait à ce dépôt distant
+#   bash scripts/agent/secrets.sh COMMIT ADRESSE    ce qu'une poussée de ce commit apprendrait au dépôt distant à cette adresse
 #   bash scripts/agent/secrets.sh --all             tout l'historique de la branche courante, comme en CI
 # Outil : gitleaks, version fixée et empreinte vérifiée. Autre exécutable : GITLEAKS=/chemin/gitleaks.
 set -euo pipefail
@@ -38,6 +38,7 @@ download() {
 }
 
 git rev-parse --git-dir >/dev/null
+unset GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML # remplaceraient les règles
 if [ -e .gitleaks.toml ]; then
   echo "Un .gitleaks.toml peut taire une alerte sans accord : le retirer, et suivre docs/security/controls.md." >&2
   exit 2
@@ -51,8 +52,11 @@ if [ "${1:-}" = --all ]; then
 elif commit=$(git rev-parse --verify --quiet "${1:-HEAD}^{commit}"); then
   range="$commit --not --remotes"
   if [ $# -gt 1 ]; then
-    # Ce qu'un autre dépôt connaît déjà ne compte pas : celui-ci peut être public. Adresse sans nom : tout relire.
-    if [ -n "$(git config "remote.$2.url")" ]; then range="$range=$2"; else range=$commit; fi
+    # Demander à ce dépôt ce qu'il a déjà : nos références « origin/… » peuvent en décrire un autre, resté privé.
+    # Sans réponse, tout est relu. Cent branches suffisent : la ligne de commande de Windows est courte.
+    known=$(git ls-remote -- "$2" HEAD 'refs/heads/*' | cut -f 1 | sed -n 1,100p |
+      git cat-file --batch-check='%(objecttype) %(objectname)' | sed -n 's/^commit / ^/p' | tr -d '\n') || known=
+    range=$commit$known
   fi
 elif [ $# = 0 ]; then
   echo "Aucun commit à contrôler."
@@ -74,9 +78,17 @@ fi
 merges=--remerge-diff
 git log -0 $merges >/dev/null 2>&1 || merges=-m # Git antérieur à 2.36
 
-# --no-color : avec « color.ui = always », gitleaks ne reconnaît plus rien et annonce un succès.
+# Un réglage de Git ne doit rien cacher à gitleaks, qui annoncerait un succès : couleurs forcées (--no-color),
+# fichier marqué « -diff » ou « binary » (--text), conversion avant affichage (--no-textconv).
 status=0
-"$tool" git --redact --verbose --no-banner --exit-code 10 --ignore-gitleaks-allow --log-opts="--no-color $merges $range" . || status=$?
+scan() {
+  "$tool" git --redact --verbose --no-banner --exit-code 10 --ignore-gitleaks-allow \
+    --log-opts="--no-color --text --no-textconv $1 $range" . || status=$?
+}
+scan "$merges"
+# --remerge-diff passe sans le dire les fusions à trois parents ou plus.
+# shellcheck disable=SC2086 # plusieurs mots
+[ -z "$(git rev-list -1 --min-parents=3 $range)" ] || scan "-m --min-parents=3"
 if [ "$status" = 10 ]; then
   cat >&2 <<'AIDE'
 Secret probable dans un commit. Ne pas pousser : l'historique partagé le garderait.

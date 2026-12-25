@@ -68,6 +68,12 @@ class Project(unittest.TestCase):
         if executable:
             path.chmod(0o755)
 
+    def line_to_add(self, file):
+        """La ligne que « prepare » demande d'ajouter à ce fichier, quand d'autres hooks sont en place."""
+        output = self.script('prepare')
+        self.assertIn(f'NON ACTIVÉ : d\'autres hooks Git sont en place. Ajouter en tête de {file}, sous la ligne « #! » : ', output)
+        return output.split('« #! » : ')[1].splitlines()[0]
+
     def commit(self, name, text):
         self.write(self.app/name, text)
         self.git('add', '-A')
@@ -132,14 +138,23 @@ class PrepareTests(Project):
 
     def test_other_git_hooks_are_kept(self):
         hook = self.app/'.git/hooks/pre-push'
-        self.write(hook, 'personnel\n')
-        self.assertIn('NON ACTIVÉ', self.script('prepare'))
-        self.assertEqual(hook.read_text(encoding='utf-8'), 'personnel\n')
+        self.write(hook, '#!/bin/sh\n# personnel, sans .githooks/pre-push\n', executable=True)  # le citer ne suffit pas
+        line = self.line_to_add('.git/hooks/pre-push')
+        self.assertIn('personnel', hook.read_text(encoding='utf-8'))
+        self.write(hook, f'#!/bin/sh\n{line}\n')
+        self.assertIn('poussée : actif', self.script('prepare'))
+        if os.name != 'nt':  # Git ignore un hook qui n'est pas exécutable
+            hook.chmod(0o644)
+            self.line_to_add('.git/hooks/pre-push')
         hook.unlink()
         self.git('config', 'core.hooksPath', 'ailleurs')
-        self.assertIn('NON ACTIVÉ', self.script('prepare'))
+        self.line_to_add('ailleurs/pre-push')
         self.assertFalse(hook.exists() or (self.app/'ailleurs').exists())
-        self.write(self.app/'ailleurs/pre-push', 'sh .githooks/pre-push "$@"\n')
+
+    def test_husky_file_to_edit_is_the_one_it_keeps(self):
+        self.git('config', 'core.hooksPath', '.husky/_')
+        self.write(self.app/'.husky/_/pre-push', '#!/bin/sh\n', executable=True)
+        self.write(self.app/'.husky/pre-push', self.line_to_add('.husky/pre-push') + '\n')
         self.assertIn('poussée : actif', self.script('prepare'))
 
     def test_opening_a_branch_runs_none_of_its_hooks(self):
@@ -301,6 +316,7 @@ class SecretTests(Project):
         self.script('secrets')
         self.script('secrets', '--all', code=1)
         self.git('push', 'origin', 'main')
+        self.script('secrets', 'HEAD', (self.dir/'absent.git').as_uri(), code=1)  # dépôt distant muet : tout est relu
         self.git('checkout', '-q', '--orphan', 'neuve')  # le résultat ne dépend pas des autres branches
         (self.app/'essai.txt').unlink()
         self.git('add', '-A')
@@ -315,26 +331,65 @@ class SecretTests(Project):
         self.git('push', public, 'main', code=1)
         self.git('remote', 'add', 'public', public)
         self.git('push', 'public', 'main', code=1)
+        self.git('remote', 'set-url', 'origin', public)  # même nom, autre dépôt
+        self.git('push', 'origin', 'main', code=1)
         self.assertEqual(self.git('ls-remote', public), '')
 
     def test_secret_added_while_merging_is_seen(self):
-        self.git('switch', '-qc', 'autre')
-        self.commit('a.txt', 'a\n')
-        self.git('switch', '-q', 'main')
-        self.commit('b.txt', 'b\n')
-        self.git('merge', '-q', '--no-commit', 'autre')
-        self.commit('essai.txt', f'token = "{self.secret()}"\n')
-        self.assertEqual(self.git('log', '-1', '--format=%P').count(' '), 1)
-        self.git('push', 'origin', 'main', code=1)
-        self.script('secrets', '--all', code=1)
+        start = self.remote()
+        for name in ('un', 'deux'):
+            self.git('switch', '-qc', name, start)
+            self.commit(f'{name}.txt', name)
+        for file, *others in (('un.txt', 'un'), ('trois.txt', 'un', 'deux')):  # un conflit, puis une fusion à trois
+            with self.subTest(others=others):
+                self.git('switch', '-qC', 'main', start)
+                self.commit(file, 'main')
+                self.git('merge', '-q', '--no-commit', *others, code=None)
+                self.commit(file, f'token = "{self.secret()}"\n')
+                self.assertEqual(self.git('log', '-1', '--format=%P').count(' '), len(others))
+                self.git('push', 'origin', 'main', code=1)
+                self.script('secrets', '--all', code=1)
 
     def test_usual_ways_to_silence_the_tool_do_not_work(self):
         self.commit('essai.txt', f'token = "{self.secret()}"  # gitleaks:allow\n')
         self.script('secrets', code=1)
+        rules, attributes = '[extend]\nuseDefault = true\n[[allowlists]]\npaths = ["essai.txt"]\n', self.app/'.git/info/attributes'
+        self.write(self.dir/'regles.toml', rules)
+        for name, value in (('GITLEAKS_CONFIG', str(self.dir/'regles.toml')), ('GITLEAKS_CONFIG_TOML', rules)):
+            self.env[name] = value
+            self.script('secrets', code=1)
+            del self.env[name]
         self.git('config', 'color.ui', 'always')  # réglage courant, qui aveuglait l'outil
         self.script('secrets', code=1)
-        self.write(self.app/'.gitleaks.toml', '[extend]\nuseDefault = true\n[[allowlists]]\npaths = ["essai.txt"]\n')
+        self.write(attributes, 'essai.txt -diff\n')  # souvent posé pour alléger l'affichage
+        self.script('secrets', code=1)
+        self.write(attributes, 'essai.txt diff=essai\n')
+        self.git('config', 'diff.essai.textconv', 'echo rien #')
+        self.script('secrets', code=1)
+        self.write(self.app/'.gitleaks.toml', rules)
         self.assertIn('.gitleaks.toml', self.script('secrets', code=2))
+
+    def test_another_hook_may_read_the_list_too(self):
+        hook, before = self.app/'.git/hooks/pre-push', self.remote()
+        self.write(hook, '#!/bin/sh\n', executable=True)
+        line = self.line_to_add('.git/hooks/pre-push')
+        reader = 'cat >"$HOME/liste"'  # comme Git LFS, lit la liste entière de ce qui part
+        for body in ((line, reader), (reader, line)):
+            with self.subTest(body=body):
+                self.write(hook, '\n'.join(('#!/bin/sh', *body, '')), executable=True)
+                self.commit('essai.txt', f'token = "{self.secret()}"\n')
+                self.git('push', 'origin', 'main', code=1)
+                self.assertEqual(self.remote(), before)
+                self.git('reset', '-q', '--hard', before)
+                before = self.commit('propre.txt', f'{before}\n')
+                self.git('push', 'origin', 'main')
+                self.assertEqual(self.remote(), before)
+                self.assertIn('refs/heads/main', (self.home/'liste').read_text(encoding='utf-8'))
+
+    def test_branch_without_the_check_says_so(self):
+        self.git('rm', '-q', '.githooks/pre-push')
+        self.git('commit', '-qm', 'Sans controle')
+        self.assertIn('Branche sans contrôle des secrets', self.git('push', 'origin', 'main'))
 
     def test_branch_deletion_passes(self):
         self.git('push', '-q', 'origin', 'main:essai')

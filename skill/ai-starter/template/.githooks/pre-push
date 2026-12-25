@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Refuse une poussée qui enverrait un secret. Appelé par .git/hooks/pre-push, que pose scripts/agent/prepare.sh.
 set -euo pipefail
-root=$(git rev-parse --show-toplevel)
+check() { bash "$(git rev-parse --show-toplevel)/scripts/agent/secrets.sh" "$1" "$2" </dev/null; }
+listed=
 while read -r _ commit _ _; do
+  listed=1
   case $commit in
-    *[!0]*) bash "$root/scripts/agent/secrets.sh" "$commit" "$1" </dev/null ;;
+    *[!0]*) check "$commit" "$2" ;;
     *) ;; # que des zéros : suppression d'une branche distante, rien n'est envoyé
   esac
 done
+# Liste vide : tout est à jour, ou un autre hook l'a déjà lue. Contrôler alors la branche courante.
+[ -n "$listed" ] || check HEAD "$2"
