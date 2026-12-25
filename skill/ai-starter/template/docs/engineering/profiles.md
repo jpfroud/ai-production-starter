@@ -11,4 +11,4 @@ Le profil est choisi à la création et enregistré dans starter.project.json. L
 | Exploitation | Minimal adapté | Préprod, rollback, sauvegarde si données | Séparation, SLO/RTO/RPO, restauration, audit et alertes |
 | Approbation production | Obligatoire | Obligatoire | Obligatoire |
 
-Un produit exposé, sensible ou critique impose les contrôles adaptés quel que soit le profil ; ne pas utiliser Léger pour contourner la sécurité. Si le risque dépasse le profil, recommander la montée de profil et demander l’accord. Aucun profil ne garantit zéro CVE.
+Un produit exposé, sensible ou critique impose les contrôles adaptés quel que soit le profil ; ne pas utiliser Léger pour contourner la sécurité. Si le risque dépasse le profil, recommander la montée de profil et demander l’accord. Aucun profil ne garantit zéro CVE. L'autonomie de l'agent est un réglage distinct du profil : voir `autonomy.md`.

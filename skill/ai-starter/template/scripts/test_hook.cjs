@@ -11,4 +11,10 @@ assert.equal(output.hookSpecificOutput.hookEventName,'UserPromptSubmit');
 assert.match(output.hookSpecificOutput.additionalContext,/AGENTS\.md/);
 assert.ok(!result.stdout.includes('SECRET_SENTINEL_123'));
 assert.ok(!result.stderr.includes('SECRET_SENTINEL_123'));
+// Sur un poste de travail, le hook de démarrage ne doit rien lancer ni rien écrire.
+const quiet = {...process.env};
+delete quiet.CLAUDE_CODE_REMOTE;
+const start = spawnSync(process.execPath,[path.join(__dirname,'..','.claude','hooks','session-start.cjs')],{input:'{}',encoding:'utf8',timeout:5000,env:quiet});
+assert.equal(start.status,0,start.stderr);
+assert.equal(start.stdout,'');
 console.log('Hook output contract and prompt non-echo OK (standalone, not Claude runtime).');

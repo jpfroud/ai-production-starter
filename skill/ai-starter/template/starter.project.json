@@ -1,15 +1,23 @@
 {
-  "starter_version": "0.2.1",
+  "starter_version": "0.3.0",
+  "starter_commit": null,
   "profile": "enterprise",
+  "autonomy": "autonomous",
   "stage": "starter",
   "project_name": null,
   "stack": null,
   "hosting": null,
   "tools": {
-    "gstack": null,
-    "spec_kit": null,
+    "gstack": {
+      "tag": null,
+      "commit": null
+    },
+    "spec_kit": {
+      "tag": null,
+      "commit": null
+    },
     "claude_code": null,
     "codex": null
   },
-  "agent": "codex"
+  "agent": "claude"
 }
