@@ -16,7 +16,8 @@ Le 25 décembre 2026. La CI du dépôt rejoue les tests automatiques à chaque P
 - Hook de démarrage lancé par Claude Code 2.1.358 (`claude --init-only`) : compte rendu accepté, skills rechargés.
 - `compare` sur deux projets existants nés de la 0.2.1 : aucun fichier modifié.
 - Repli du contrôle des secrets avec un Git antérieur à 2.36, simulé ; refus du lanceur avec un vrai Python 3.9.
-- Vingt-six garde-fous retirés un par un dans une copie : le test prévu échoue à chaque fois.
+- Contrôle des secrets : 71 réglages de Git et 7 variables essayés un par un, aucun ne cache un secret d'essai ; ligne à ajouter au hook d'un autre outil essayée avec Git LFS 3.8.1 et Husky 9.1.7.
+- Vingt-neuf garde-fous retirés un par un dans une copie : le test prévu échoue à chaque fois.
 - Relectures par des agents indépendants en lecture seule ; aucune personne n'a relu le détail.
 
 ## Pas essayé

@@ -53,20 +53,22 @@ dependencies() { # verrous à la racine ou un dossier plus bas
 }
 
 push_check() {
-  local hook file call='[ ! -f .githooks/pre-push ] || bash .githooks/pre-push "$@"'
+  local hook file line
+  # Git donne au hook la liste de ce qui part : la garder, puis la rendre aux commandes suivantes, comme Git LFS.
+  # shellcheck disable=SC2016 # à écrire tel quel
+  line='[ ! -f .githooks/pre-push ] || { f=$(mktemp) && cat >"$f" && bash .githooks/pre-push "$@" <"$f" && exec <"$f" && rm -f "$f"; } || exit 1'
   hook=$(git rev-parse --git-path hooks)/pre-push || return 1
   file=$hook
-  [ "$(git config core.hooksPath)" != .husky/_ ] || file=.husky/pre-push # Husky régénère l'autre
+  case $hook in *.husky/_/pre-push) file=${hook%_/pre-push}pre-push ;; esac # Husky régénère l'autre
   if [ ! -e "$hook" ] && [ -z "$(git config core.hooksPath)" ]; then
     # Un seul hook, posé hors du dépôt : avec core.hooksPath, ouvrir la branche d'un inconnu activerait tous les siens.
     mkdir -p "$(dirname "$hook")" && printf '%s\n' '#!/bin/sh' \
       '[ -f .githooks/pre-push ] || echo "Branche sans contrôle des secrets : poussée non vérifiée." >&2' \
-      "$call || exit 1" >"$hook" && chmod +x "$hook" && echo "activé"
-  elif [ -x "$hook" ] && grep -qsxF -e "$call || exit 1" -e "$call </dev/null || exit 1" "$file"; then
+      "$line" >"$hook" && chmod +x "$hook" && echo "activé"
+  elif [ -x "$hook" ] && grep -qsxF "$line" "$file"; then
     echo "actif"
   else
-    # </dev/null : la liste de ce qui part reste entière pour les autres commandes du hook, comme Git LFS.
-    echo "NON ACTIVÉ : d'autres hooks Git sont en place. Ajouter en tête de $file, sous la ligne « #! » : $call </dev/null || exit 1"
+    echo "NON ACTIVÉ : d'autres hooks Git sont en place. Rendre $file exécutable (chmod +x) et y ajouter, sous la ligne « #! » : $line"
   fi
 }
 

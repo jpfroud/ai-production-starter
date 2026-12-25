@@ -43,7 +43,7 @@ Interfaces figées avant de commencer, une zone de fichiers par lot, un seul éc
 
 ## Fin de lot
 
-Branche poussée, contrôles passés, fiche complète, `current.md` à jour, décisions closes déplacées dans `docs/archive/decisions-AAAA-MM.md`, ressources d'essai arrêtées, session archivée.
+Branche poussée, contrôles passés, fiche complète, `current.md` à jour (par le pilotage si d'autres lots sont ouverts), décisions closes déplacées dans `docs/archive/decisions-AAAA-MM.md`, ressources d'essai arrêtées, session archivée.
 
 `python3 scripts/check_project_docs.py` refuse un document de pilotage trop long. La réponse est d'archiver, pas de relever la limite.
 

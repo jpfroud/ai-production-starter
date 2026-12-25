@@ -71,7 +71,7 @@ class Project(unittest.TestCase):
     def line_to_add(self, file):
         """La ligne que « prepare » demande d'ajouter à ce fichier, quand d'autres hooks sont en place."""
         output = self.script('prepare')
-        self.assertIn(f'NON ACTIVÉ : d\'autres hooks Git sont en place. Ajouter en tête de {file}, sous la ligne « #! » : ', output)
+        self.assertIn(f"NON ACTIVÉ : d'autres hooks Git sont en place. Rendre {file} exécutable (chmod +x) et y ajouter, sous la ligne « #! » : ", output)
         return output.split('« #! » : ')[1].splitlines()[0]
 
     def commit(self, name, text):
@@ -152,10 +152,12 @@ class PrepareTests(Project):
         self.assertFalse(hook.exists() or (self.app/'ailleurs').exists())
 
     def test_husky_file_to_edit_is_the_one_it_keeps(self):
-        self.git('config', 'core.hooksPath', '.husky/_')
-        self.write(self.app/'.husky/_/pre-push', '#!/bin/sh\n', executable=True)
-        self.write(self.app/'.husky/pre-push', self.line_to_add('.husky/pre-push') + '\n')
-        self.assertIn('poussée : actif', self.script('prepare'))
+        for folder in ('.husky', 'web/.husky'):
+            with self.subTest(folder=folder):
+                self.git('config', 'core.hooksPath', f'{folder}/_')
+                self.write(self.app/folder/'_/pre-push', '#!/bin/sh\n', executable=True)
+                self.write(self.app/folder/'pre-push', self.line_to_add(f'{folder}/pre-push') + '\n')
+                self.assertIn('poussée : actif', self.script('prepare'))
 
     def test_opening_a_branch_runs_none_of_its_hooks(self):
         self.script('prepare')
@@ -366,6 +368,10 @@ class SecretTests(Project):
         self.write(attributes, 'essai.txt diff=essai\n')
         self.git('config', 'diff.essai.textconv', 'echo rien #')
         self.script('secrets', code=1)
+        self.git('checkout', '-q', '--orphan', 'racine')
+        self.git('commit', '-qm', 'Racine')
+        self.git('config', 'log.showRoot', 'false')  # cacherait le premier commit
+        self.script('secrets', code=1)
         self.write(self.app/'.gitleaks.toml', rules)
         self.assertIn('.gitleaks.toml', self.script('secrets', code=2))
 
@@ -385,6 +391,11 @@ class SecretTests(Project):
                 self.git('push', 'origin', 'main')
                 self.assertEqual(self.remote(), before)
                 self.assertIn('refs/heads/main', (self.home/'liste').read_text(encoding='utf-8'))
+        self.write(hook, f'#!/bin/sh\n{line}\n', executable=True)
+        self.git('switch', '-qc', 'autre')
+        self.commit('essai.txt', f'token = "{self.secret()}"\n')
+        self.git('switch', '-q', 'main')
+        self.git('push', 'origin', 'autre', code=1)  # c'est ce qui part qui compte, pas la branche ouverte
 
     def test_branch_without_the_check_says_so(self):
         self.git('rm', '-q', '.githooks/pre-push')
@@ -397,10 +408,11 @@ class SecretTests(Project):
         self.assertEqual(self.remote('essai'), '')
 
     def test_false_alarm_needs_a_dated_entry(self):
-        commit = self.commit('essai.txt', f'token = "{self.secret()}"\n')
-        entry = f'{commit}:essai.txt:github-pat:1'
+        commit = self.commit('a/essai.txt', f'token = "{self.secret()}"\n')
+        entry = f'{commit}:a/essai.txt:github-pat:1'
         self.assertIn(entry, self.script('secrets', code=1))
         self.write(self.app/'.gitleaksignore', entry + '\n')
+        self.git('config', 'diff.noprefix', 'true')  # retirerait un dossier de l'empreinte
         self.script('secrets')
         self.assertIn(entry, self.run_in(self.app, sys.executable, 'scripts/check_exceptions.py', code=1))
 

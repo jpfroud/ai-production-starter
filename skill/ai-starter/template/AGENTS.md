@@ -59,7 +59,7 @@
 
 - Une session et une fiche par lot, effort moyen, une seule revue indépendante par PR. Voir `docs/engineering/sessions.md`.
 - À la reprise, lire `docs/plans/current.md` puis la fiche du lot en cours, et `git status` avant d'éditer. Le reste à la demande. Ne pas écraser les modifications humaines.
-- Avant de s'arrêter, consigner l'état réel dans ces deux fichiers, sans secret ; si plusieurs lots avancent en parallèle, dans la fiche seulement.
+- Avant de s'arrêter, consigner l'état réel dans ces deux fichiers, sans secret ; pendant des lots parallèles, un lot n'écrit que sa fiche.
 - Les documents relus à chaque session ont une taille maximale, contrôlée par `scripts/check_project_docs.py`. À chaque fin de lot, ce qui est clos part dans `docs/archive/`, qu'on ne lit pas par défaut.
 
 ## Architecture, tests et qualité

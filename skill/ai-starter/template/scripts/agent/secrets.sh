@@ -78,12 +78,13 @@ fi
 merges=--remerge-diff
 git log -0 $merges >/dev/null 2>&1 || merges=-m # Git antérieur à 2.36
 
-# Un réglage de Git ne doit rien cacher à gitleaks, qui annoncerait un succès : couleurs forcées (--no-color),
-# fichier marqué « -diff » ou « binary » (--text), conversion avant affichage (--no-textconv).
+# Un réglage de Git ne doit rien cacher à gitleaks, qui annoncerait un succès : couleurs forcées (--no-color), fichier
+# marqué « -diff » ou « binary » (--text), conversion avant affichage (--no-textconv), premier commit masqué (--root).
+# Les préfixes a/ et b/ gardent les mêmes empreintes sur tous les postes.
+plain="--no-color --text --no-textconv --root --src-prefix=a/ --dst-prefix=b/"
 status=0
 scan() {
-  "$tool" git --redact --verbose --no-banner --exit-code 10 --ignore-gitleaks-allow \
-    --log-opts="--no-color --text --no-textconv $1 $range" . || status=$?
+  "$tool" git --redact --verbose --no-banner --exit-code 10 --ignore-gitleaks-allow --log-opts="$plain $1 $range" . || status=$?
 }
 scan "$merges"
 # --remerge-diff passe sans le dire les fusions à trois parents ou plus.
