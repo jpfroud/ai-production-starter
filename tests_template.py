@@ -274,6 +274,11 @@ class SecretTests(Project):
         self.commit('propre.txt', 'rien\n')
         self.script('secrets')
         self.script('secrets', '--all', code=1)
+        self.git('checkout', '-q', '--orphan', 'neuve')  # le résultat ne dépend pas des autres branches
+        (self.app/'essai.txt').unlink()
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'Neuve')
+        self.script('secrets', '--all')
 
     def test_branch_deletion_passes(self):
         self.git('push', '-q', 'origin', 'main:essai')
@@ -290,6 +295,10 @@ class SecretTests(Project):
 
     def test_doubt_never_passes(self):
         self.script('secrets', 'inconnu', code=2)
+        self.commit('a.txt', 'a')
+        self.git('push', '-q', 'origin', 'main')
+        self.git('clone', '-q', '--depth', '1', (self.dir/'distant.git').as_uri(), 'court', folder=self.dir)
+        self.assertIn('Historique incomplet', self.run_in(self.dir/'court', BASH, 'scripts/agent/secrets.sh', '--all', code=2))
         self.env['GITLEAKS'] = str(self.dir/'absent')
         self.assertIn('ne pas conclure', self.script('secrets', code=2))
         self.commit('propre.txt', 'rien\n')

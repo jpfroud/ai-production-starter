@@ -2,7 +2,7 @@
 # Cherche des secrets dans les commits absents de tout dépôt distant : après « git commit », avant « git push ».
 #   bash scripts/agent/secrets.sh            la branche courante
 #   bash scripts/agent/secrets.sh COMMIT     ce commit et ceux qui le précèdent
-#   bash scripts/agent/secrets.sh --all      tout l'historique, comme en CI
+#   bash scripts/agent/secrets.sh --all      tout l'historique de la branche courante, comme en CI
 # Outil : gitleaks, version fixée et empreinte vérifiée. Autre exécutable : GITLEAKS=/chemin/gitleaks.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -38,7 +38,11 @@ download() {
 
 git rev-parse --git-dir >/dev/null
 if [ "${1:-}" = --all ]; then
-  range=
+  if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+    echo "Historique incomplet : « git fetch --unshallow », ou « fetch-depth: 0 » en CI." >&2
+    exit 2
+  fi
+  range=$(git rev-parse --verify HEAD)
 elif commit=$(git rev-parse --verify --quiet "${1:-HEAD}^{commit}"); then
   range="$commit --not --remotes"
 elif [ $# = 0 ]; then
@@ -57,9 +61,8 @@ if [ -z "${GITLEAKS:-}" ] && [ ! -x "$tool" ] && [ ! -x "$tool.exe" ]; then
   }
 fi
 
-if [ -n "$range" ]; then set -- --log-opts="$range"; else set --; fi
 status=0
-"$tool" git --redact --verbose --no-banner --exit-code 10 "$@" . || status=$?
+"$tool" git --redact --verbose --no-banner --exit-code 10 --log-opts="$range" . || status=$?
 if [ "$status" = 10 ]; then
   cat >&2 <<'AIDE'
 Secret probable dans un commit. Ne pas pousser : l'historique partagé le garderait.
