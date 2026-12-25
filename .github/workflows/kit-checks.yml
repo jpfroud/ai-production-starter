@@ -7,16 +7,50 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
+  tests:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11' # la plus ancienne prise en charge
+      - run: python -m unittest -v tests_launcher tests_template
+  linux:
+    name: Console, scripts, secrets
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 -m unittest -v tests_launcher
-      - run: python3 starter.py new --profile enterprise --agent codex --path "$RUNNER_TEMP/generated" --no-git
-      - run: python3 -m unittest discover -s tests/starter -v
-        working-directory: ${{ runner.temp }}/generated
-      - run: node scripts/test_hook.cjs
-        working-directory: ${{ runner.temp }}/generated
+          fetch-depth: 0
+      - name: Même résultat quand le poste n'est pas en UTF-8
+        run: python3 -m unittest tests_launcher tests_template
+        env:
+          LC_ALL: C
+          PYTHONCOERCECLOCALE: '0'
+          PYTHONUTF8: '0'
+      - name: Scripts shell
+        run: shellcheck skill/ai-starter/template/scripts/agent/*.sh skill/ai-starter/template/.githooks/pre-push
+      - name: Aucun secret dans l'historique public
+        run: bash skill/ai-starter/template/scripts/agent/secrets.sh --all
+  verify:
+    if: ${{ always() }}
+    needs: [tests, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 skill/ai-starter/template/scripts/check_ci_gate.py --required tests linux
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}

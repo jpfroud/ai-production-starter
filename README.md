@@ -1,49 +1,73 @@
-# AI Production Starter 0.2.1
+# AI Production Starter
 
-Kit générique, trois profils actifs, Codex et Claude Code. Python 3.11+ ; Git pour l'initialisation locale. Pas de dépendance Python externe, aucun accès réseau lors de la génération. Le kit inclut le socle Entreprise 0.1.0 enrichi, non un produit préconçu. GStack/Spec Kit ne sont pas inclus ni installés par le générateur.
+Un point de départ pour créer de vraies applications avec un agent de code : règles, outils, contrôles et questions du premier jour, sans produit ni technologie imposés. Pour Claude Code et Codex. Python 3.11 ou plus, Git ; aucune dépendance, aucun accès réseau pendant la génération.
 
-## Démarrer depuis Codex Remote
+## Créer un projet
 
-Sélectionner le PC et un espace de travail local autorisé. Envoyer :
+Le plus simple est de le demander à l'agent :
 
-> Récupère https://github.com/jpfroud/ai-production-starter. Lis son README et le skill ai-starter. Utilise la dernière version validée de main, demande-moi le profil et le chemin du nouveau projet, initialise-le et guide-moi jusqu’au cadrage. Ne modifie pas de projet existant.
+> Récupère https://github.com/jpfroud/ai-production-starter à sa dernière version étiquetée. Lis son README et le skill ai-starter, demande-moi en une fois le profil, l'autonomie et le dossier du nouveau projet, crée-le, puis guide-moi jusqu'au cadrage. Ne modifie aucun projet existant.
 
-L'agent doit cloner ou récupérer la mise à jour par fast-forward dans un dossier dédié, vérifier le commit, lire les scripts avant exécution, puis appeler le lanceur avec des arguments explicites. Le projet est créé séparément. Si l'agent ne peut pas changer le dossier de travail de la session Remote, ouvrir le nouveau dossier comme projet depuis l'interface Remote et envoyer le prompt de FIRST-PROMPT.md. Ne jamais prétendre avoir changé de session si ce n'est pas le cas.
-
-## Démarrer maintenant
-
-Cloner ce dépôt (`git clone https://github.com/jpfroud/ai-production-starter.git`), ouvrir un terminal dans ce dossier. Le template source est versionné dans `skill/ai-starter/template/`. Si Codex CLI est déjà installé et connecté :
+À la main, avec un menu :
 
 ```sh
-python3 starter.py new --launch
+git clone https://github.com/jpfroud/ai-production-starter.git
+cd ai-production-starter
+python3 starter.py new
 ```
 
-Windows : `py -3 starter.py new --launch` (si wrapper .cmd, lancement manuel signalé ; WSL2 recommandé). Choisir le profil, l'agent et le dossier. Le lanceur crée un nouveau projet Git local, vérifie le socle et ouvre la session CLI avec le premier prompt, si le CLI est disponible. L'installation GStack/Spec Kit est effectuée ensuite par l'agent après autorisation. Sans `--launch`, il crée simplement le dossier. Dans l'application Codex, ouvrir le dossier généré comme projet et écrire `$starter-bootstrap` ou `Lis FIRST-PROMPT.md et applique-le.`
-
-Premier essai sans menu :
+Sans menu :
 
 ```sh
-python3 starter.py new --profile enterprise --agent codex --path ./mon-premier-projet --launch
+python3 starter.py new --profile enterprise --autonomy autonomous --agent claude --path ../mon-projet
 ```
 
-## Réutiliser avec une seule invocation
+Sous Windows, écrire `py -3` au lieu de `python3`. L'option `--launch` ouvre ensuite une session de l'agent dans le projet, si son CLI est installé. Le générateur n'installe ni GStack ni Spec Kit : c'est la première étape du projet, après votre accord.
 
-Installer le skill une fois sur la machine où tourne ton agent :
+Depuis une session cloud : créer d'abord un dépôt vide, ouvrir la session dessus, puis viser son dossier avec `--path`. C'est le seul cas où le dossier peut déjà exister.
+
+## Deux choix
+
+| Profil | Pour |
+|---|---|
+| Léger | Un petit outil à faible risque |
+| Production | Une application utilisée pour de vrai |
+| Entreprise | Un métier complexe, des données sensibles, des contraintes d'organisation |
+
+Les trois gardent CI, tests, mises à jour, sécurité minimale, GStack et Spec Kit.
+
+| Autonomie | Qui décide |
+|---|---|
+| Guidée | Vous validez chaque plan et chaque fusion |
+| Autonome (par défaut) | L'agent décide et note ; vous fusionnez |
+| Autonome avec fusion | Il fusionne aussi, si la CI est verte et la relecture propre |
+
+À tous les niveaux, votre accord écrit reste nécessaire pour la production, une dépense, des données réelles, une action irréversible ou publique, et toute protection affaiblie.
+
+## Ce que contient un projet généré
+
+- Les questions qui coûtent cher quand elles arrivent tard, posées en une fois avec une réponse proposée.
+- Une seule liste « Attendu de vous », et des documents de pilotage dont la CI limite la taille.
+- La préparation automatique des sessions cloud, le contrôle des secrets avant chaque poussée, un registre d'exceptions qui expirent.
+- Le contrat de CI, un exemple de bouton de préversion, les listes de contrôle de l'usage réel et de la mise en production.
+- Deux relecteurs indépendants, en lecture seule : qualité et sécurité.
+
+## Installer le skill
 
 ```sh
 python3 starter.py install --agent both
 ```
 
-`--agent codex` installe uniquement le skill dans `~/.agents/skills/ai-starter/` ; `--agent claude` dans `~/.claude/skills/ai-starter/` (chemin standard ; si configuration Claude personnalisée, copier manuellement dans son répertoire de skills). Redémarrer l'agent si nécessaire. Pour chaque projet futur : `$ai-starter` dans Codex, `/ai-starter` dans Claude Code. Le skill demande le profil et le chemin, génère les fichiers puis indique comment ouvrir la nouvelle session. Aucun accès global ni activation automatique des hooks tiers. Si le skill ne s'affiche pas, utiliser le lanceur. Il ne s'installe pas automatiquement dans Codex cloud : rendre le kit ou le projet accessible via un dépôt privé autorisé et sélectionner ce dépôt dans Codex web.
+Il se place dans `~/.claude/skills/ai-starter/` et `~/.agents/skills/ai-starter/`. Ensuite : `/ai-starter` dans Claude Code, `$ai-starter` dans Codex. Une version différente déjà installée n'est jamais écrasée : la déplacer d'abord.
 
-## Profils
+## Mettre à jour un projet existant
 
-Léger : outil simple, risques faibles ; Production : application utilisée réellement ; Entreprise : règles métier complexes, données sensibles, contraintes organisationnelles. Les trois gardent CI, tests, mises à jour de dépendances, sécurité minimale, GStack et Spec Kit. Les politiques de risque plus strictes prévalent. Aucun profil ne garantit zéro vulnérabilité.
+```sh
+python3 starter.py compare --path ../mon-projet
+```
 
-Le support Codex de GStack est classé expérimental ; la parité avec Claude required n'est pas acquise. Le bootstrap Entreprise demande un accord explicite sur cette limite avant d'implémenter du métier. Voir le fichier docs/engineering/codex.md dans le projet généré. La CI produit sera construite une fois la stack choisie. Le socle est testé localement ; les outils et hooks natifs restent à tester sur la machine cible.
+La commande ne modifie rien. Elle liste les fichiers à ajouter, à remplacer tels quels, à fusionner à la main, et ceux que le modèle a retirés. La suite est décrite dans [reuse.md](skill/ai-starter/template/docs/engineering/reuse.md).
 
-## Capitalisation
+## Limites
 
-Garder ce dépôt générique sans données client, taguer les releases et réinstaller le skill sur approbation. La branche main est la référence initiale ; préférer un tag stable lorsqu’il existe. L'installation refuse l'écrasement d'une version différente : sauvegarder/déplacer l'ancien dossier de skill avant de réinstaller. Reporter les améliorations génériques sans données client, tester les trois profils, migrer les projets existants par PR revue. Ne pas recopier le contenu métier d'un projet dans le starter.
-
-Sources : https://github.com/garrytan/gstack/blob/main/docs/hosts.md ; https://github.com/github/spec-kit/blob/main/docs/integrations/codex.md ; https://developers.openai.com/blog/skills-agents-sdk .
+Le kit ne garantit ni zéro défaut ni zéro vulnérabilité. Ses contrôles portent sur le socle ; ceux de l'application se construisent après le choix de la technologie. Ce qui a été réellement essayé est dans [TEST-REPORT.md](TEST-REPORT.md), l'historique dans [CHANGELOG.md](CHANGELOG.md), l'entretien dans [MAINTAINING.md](MAINTAINING.md).

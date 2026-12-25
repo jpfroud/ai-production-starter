@@ -1,0 +1,302 @@
+"""Essaie les outils du modèle dans des projets jetables, avec un dossier personnel vide.
+
+Réseau nécessaire une fois, pour télécharger gitleaks. GStack et Spec Kit sont remplacés par des doublures :
+ces tests portent sur ce que fait le kit autour d'eux (version, commit, réglages, reprise), pas sur eux.
+"""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location('launcher', HERE/'skill'/'ai-starter'/'launcher.py')
+launcher = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(launcher)
+
+
+def find_bash():
+    if os.name != 'nt':
+        return '/bin/bash'  # la 3.2 sous macOS
+    # Sous Windows, « bash » désigne souvent WSL : prendre celui de Git, qui lance aussi les hooks.
+    return next(str(folder/'bin/bash.exe') for folder in Path(shutil.which('git')).resolve().parents if (folder/'bin/bash.exe').is_file())
+
+
+BASH = find_bash()
+# Sans Spec Kit, même s'il est installé sur le poste.
+PATH = os.pathsep.join(folder for folder in os.environ['PATH'].split(os.pathsep) if not list(Path(folder or '.').glob('specify*')))
+
+
+class Project(unittest.TestCase):
+    profile, agent = 'light', 'claude'
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name).resolve()
+        self.home = self.dir/'home'
+        self.home.mkdir()
+        (self.home/'.gitconfig').write_text('[user]\n\tname = Essai\n\temail = essai@example.invalid\n[init]\n\tdefaultBranch = main\n', encoding='utf-8')
+        self.env = {**os.environ, 'PATH': PATH, 'HOME': str(self.home), 'USERPROFILE': str(self.home), 'GIT_CONFIG_GLOBAL': str(self.home/'.gitconfig')}
+        for name in ('CLAUDE_CODE_REMOTE', 'CLAUDE_CONFIG_DIR', 'GITLEAKS'):
+            self.env.pop(name, None)
+        self.app = launcher.create(self.dir/'mon projet', self.profile, self.agent)
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'Depart')
+
+    def run_in(self, folder, *command, code=0):
+        result = subprocess.run(command, cwd=folder, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace', timeout=300)
+        output = result.stdout + result.stderr
+        if code is not None:
+            self.assertEqual(result.returncode, code, output)
+        return output
+
+    def git(self, *arguments, code=0, folder=None):
+        return self.run_in(folder or self.app, 'git', *arguments, code=code)
+
+    def script(self, name, *arguments, code=0):
+        return self.run_in(self.app, BASH, f'scripts/agent/{name}.sh', *arguments, code=code)
+
+    def write(self, path, text, executable=False):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8', newline='\n')
+        if executable:
+            path.chmod(0o755)
+
+    def commit(self, name, text):
+        self.write(self.app/name, text)
+        self.git('add', '-A')
+        self.git('commit', '-qm', name)
+        return self.git('rev-parse', 'HEAD').strip()
+
+
+class GeneratedProjectTests(Project):
+    def test_every_profile_and_agent_passes_its_own_checks(self):
+        python = sys.executable
+        for profile in launcher.PROFILES:
+            for agent in launcher.AGENTS:
+                with self.subTest(profile=profile, agent=agent):
+                    app = launcher.create(self.dir/f'{profile}-{agent}', profile, agent)
+                    for command in ((python, 'scripts/check_starter.py'), (python, 'scripts/check_project_docs.py', '--release'),
+                                    (python, 'scripts/check_exceptions.py'), (python, '-m', 'unittest', 'discover', '-s', 'tests/starter'),
+                                    ('node', 'scripts/test_hook.cjs')):
+                        self.run_in(app, *command)
+
+
+class PrepareTests(Project):
+    def fake_gstack(self, **files):
+        """Dépôt local servi à la place de celui de GStack ; ses commandes notent ce qu'on leur demande."""
+        source = self.dir/'gstack'
+        record = 'echo "$(basename "$0") $*" >>"$HOME/gstack.log"\n'
+        self.write(source/'VERSION', '9.9.9\n')
+        self.write(source/'.gitattributes', '* -text\n')
+        self.write(source/'bin/gstack-config', '#!/usr/bin/env bash\n' + record)
+        self.write(source/'setup', files.get('setup') or '#!/usr/bin/env bash\ncase $* in --help) echo "--pack --yes"; exit ;; esac\n' + record)
+        for command in (('init', '-q'), ('add', '-A'), ('update-index', '--chmod=+x', 'setup', 'bin/gstack-config'), ('commit', '-qm', 'x'), ('tag', '-am', 'x', 'v9.9.9')):
+            self.git(*command, folder=source)
+        with (self.home/'.gitconfig').open('a', encoding='utf-8') as config:
+            config.write(f'[url "{source.as_uri()}"]\n\tinsteadOf = https://github.com/garrytan/gstack.git\n')
+        return self.git('rev-parse', 'HEAD', folder=source).strip()
+
+    def pin(self, **tools):
+        path = self.app/'starter.project.json'
+        data = json.loads(path.read_text(encoding='utf-8'))
+        data['tools'].update(tools)
+        path.write_text(json.dumps(data), encoding='utf-8')
+
+    def log(self):
+        path = self.home/'gstack.log'
+        return path.read_text(encoding='utf-8').splitlines() if path.is_file() else []
+
+    @property
+    def installed(self):
+        return self.home/'.claude/skills/gstack'
+
+    def test_new_project_then_again(self):
+        first = self.script('prepare')
+        self.assertIn('Historique Git : complet', first)
+        self.assertIn('aucun verrou', first)
+        self.assertIn('poussée : activé', first)
+        self.assertIn('poussée : actif', self.script('prepare'))
+        self.assertEqual(self.git('config', 'core.hooksPath').strip(), '.githooks')
+        self.assertEqual(self.git('status', '--porcelain'), '')
+        self.assertEqual([path.name for path in self.home.iterdir()], ['.gitconfig'])
+
+    def test_other_git_hooks_are_kept(self):
+        self.write(self.app/'.git/hooks/pre-commit', '#!/bin/sh\n')
+        self.assertIn('NON ACTIVÉ', self.script('prepare'))
+        self.git('config', 'core.hooksPath', code=1)
+        (self.app/'.git/hooks/pre-commit').unlink()
+        self.git('config', 'core.hooksPath', 'ailleurs')
+        self.assertIn('NON ACTIVÉ', self.script('prepare'))
+        self.assertEqual(self.git('config', 'core.hooksPath').strip(), 'ailleurs')
+
+    def test_shallow_clone_is_completed(self):
+        self.commit('a.txt', 'a')
+        self.git('clone', '-q', '--depth', '1', self.app.as_uri(), 'court', folder=self.dir)
+        self.app = self.dir/'court'
+        self.assertIn('Historique Git : complété', self.script('prepare'))
+        self.assertEqual(self.git('rev-list', '--count', 'HEAD').strip(), '2')
+
+    def test_failure_is_reported_without_hiding_the_rest(self):
+        self.write(self.app/'package-lock.json', '{')
+        self.write(self.app/'package.json', '{}')
+        self.write(self.app/'scripts/agent/prepare-project.sh', 'echo étape lancée\n')
+        output = self.script('prepare', code=1)
+        self.assertIn('Dépendances : ÉCHEC, journal .local/logs/dependencies.log', output)
+        self.assertIn('Historique Git : complet', output)
+        self.assertIn('Étape du projet : prêt', output)
+        self.write(self.app/'scripts/agent/prepare-project.sh', 'exit 3\n')
+        self.assertIn('Étape du projet : ÉCHEC', self.script('prepare', code=1))
+
+    def test_tools_wait_for_a_pinned_version(self):
+        output = self.script('prepare', '--tools')
+        self.assertEqual(output.count('version non fixée'), 2)
+        self.assertFalse((self.home/'.claude').exists())
+
+    def test_gstack_is_installed_once_at_the_pinned_commit(self):
+        commit = self.fake_gstack()
+        self.pin(gstack={'tag': 'v9.9.9', 'commit': commit})
+        self.assertIn('GStack : v9.9.9 prêt', self.script('prepare', '--tools'))
+        self.assertEqual(self.log(), ['gstack-config set telemetry off', 'gstack-config set cross_project_learnings false', 'gstack-config set proactive core',
+                                      'gstack-config set skill_contracts on', 'setup --no-browser --quiet --pack design --add-include qa-only --yes'])
+        self.assertIn('GStack : v9.9.9 prêt', self.script('prepare', '--tools'))
+        self.assertEqual(len(self.log()), 5)
+        self.pin(gstack={'tag': 'v9.9.10', 'commit': 'a' * 40})
+        self.assertIn('déjà installé en 9.9.9, différent de v9.9.10', self.script('prepare', '--tools'))
+        self.assertEqual(self.git('rev-parse', 'HEAD', folder=self.installed).strip(), commit)
+
+    def test_moved_tag_installs_nothing(self):
+        self.fake_gstack()
+        self.pin(gstack={'tag': 'v9.9.9', 'commit': 'a' * 40})
+        self.assertIn("rien n'est installé", self.script('prepare', '--tools', code=1))
+        self.assertFalse(self.installed.exists())
+        self.assertEqual(self.log(), [])
+
+    def test_interrupted_installation_is_finished_next_time(self):
+        commit = self.fake_gstack(setup='#!/usr/bin/env bash\necho "setup $*" >>"$HOME/gstack.log"\n[ -f "$HOME/ok" ]\n')
+        self.pin(gstack={'tag': 'v9.9.9', 'commit': commit})
+        self.assertIn('GStack : ÉCHEC', self.script('prepare', '--tools', code=1))
+        self.write(self.home/'ok', '')
+        self.assertIn('GStack : v9.9.9 prêt', self.script('prepare', '--tools'))
+        self.assertEqual(self.log()[-1], 'setup --no-browser --quiet')
+
+    def test_a_person_s_own_gstack_is_left_alone(self):
+        commit = self.fake_gstack()
+        self.git('clone', '-q', 'https://github.com/garrytan/gstack.git', str(self.installed), folder=self.dir)
+        self.pin(gstack={'tag': 'v9.9.9', 'commit': commit})
+        self.assertIn('GStack : v9.9.9 prêt', self.script('prepare', '--tools'))
+        self.assertEqual(self.log(), [])
+
+    def test_odd_versions_are_refused(self):
+        for pinned in ({'tag': '--upload-pack=x', 'commit': 'a' * 40}, {'tag': 'v1.0', 'commit': 'main'}):
+            with self.subTest(pinned=pinned):
+                self.pin(gstack=pinned)
+                self.assertIn('ne désigne pas une version', self.script('prepare', '--tools', code=1))
+        self.assertFalse((self.home/'.claude').exists())
+
+    def test_spec_kit_is_installed_at_the_pinned_commit(self):
+        tools = self.home/'.local/bin'
+        self.write(tools/'uv', '#!/usr/bin/env bash\necho "uv $*" >>"$HOME/uv.log"\ncase $* in\n'
+                   '  *install*) printf "#!/bin/sh\\n" >"$HOME/.local/bin/specify"; chmod +x "$HOME/.local/bin/specify" ;;\n'
+                   '  "tool list") echo "specify-cli v8.8.8" ;;\nesac\n', executable=True)
+        self.pin(spec_kit={'tag': 'v8.8.8', 'commit': 'b' * 40})
+        for _ in range(2):
+            self.assertIn('Spec Kit : v8.8.8 prêt', self.script('prepare', '--tools'))
+        calls = (self.home/'uv.log').read_text(encoding='utf-8').splitlines()
+        self.assertEqual([call for call in calls if 'install' in call],
+                         ['uv tool install --quiet specify-cli --from git+https://github.com/github/spec-kit.git@' + 'b' * 40])
+        self.pin(spec_kit={'tag': 'v8.8.9', 'commit': 'b' * 40})
+        self.assertIn('autre version que v8.8.9', self.script('prepare', '--tools'))
+
+    def test_cloud_session_gets_the_report_even_after_a_failure(self):
+        self.write(self.app/'package-lock.json', '{')
+        self.env['CLAUDE_CODE_REMOTE'] = 'true'
+        output = json.loads(self.run_in(self.home, 'node', str(self.app/'.claude/hooks/session-start.cjs')))['hookSpecificOutput']
+        self.assertEqual((output['hookEventName'], output['reloadSkills']), ('SessionStart', True))
+        self.assertIn('Dépendances : ÉCHEC', output['additionalContext'])
+        self.assertIn('Historique Git : complet', output['additionalContext'])
+
+
+class CodexPrepareTests(Project):
+    agent = 'codex'
+
+    def test_gstack_for_claude_is_not_installed(self):
+        self.assertIn('GStack : projet Codex', self.script('prepare', '--tools'))
+        self.assertFalse((self.home/'.claude').exists())
+
+
+class SecretTests(Project):
+    tool = None
+
+    def setUp(self):
+        super().setUp()
+        if SecretTests.tool is None:  # une seule fois : téléchargement et contrôle de l'empreinte
+            self.script('secrets')
+            found = next((self.app/'.local').glob('gitleaks-*/gitleaks' + ('.exe' if os.name == 'nt' else '')))
+            keep = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+            self.addClassCleanup(keep.cleanup)
+            SecretTests.tool = shutil.copy2(found, keep.name)
+        self.env['GITLEAKS'] = Path(SecretTests.tool).as_posix()
+        self.script('prepare')
+        self.git('init', '-q', '--bare', 'distant.git', folder=self.dir)
+        self.git('remote', 'add', 'origin', (self.dir/'distant.git').as_uri())
+        self.git('push', '-q', 'origin', 'main')
+
+    def remote(self, branch='main'):
+        return self.git('ls-remote', 'origin', branch).split('\t')[0]
+
+    def secret(self):
+        return 'ghp_' + ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789') for _ in range(36))
+
+    def test_push_with_a_secret_is_refused_without_showing_it(self):
+        before, value = self.remote(), self.secret()
+        self.commit('essai.txt', f'token = "{value}"\n')
+        output = self.git('push', 'origin', 'main', code=1)
+        self.assertIn('Secret probable', output)
+        self.assertNotIn(value, output)
+        self.commit('essai.txt', 'plus rien\n')  # l'effacer ensuite ne suffit pas : il reste dans l'historique
+        self.git('push', 'origin', 'main', code=1)
+        self.assertEqual(self.remote(), before)
+        self.git('reset', '-q', '--hard', before)
+        clean = self.commit('propre.txt', 'rien\n')
+        self.git('push', 'origin', 'main')
+        self.assertEqual(self.remote(), clean)
+
+    def test_only_new_commits_are_checked_before_a_push_and_all_of_them_in_ci(self):
+        self.commit('essai.txt', f'token = "{self.secret()}"\n')
+        self.git('push', '--no-verify', '-q', 'origin', 'main')
+        self.commit('propre.txt', 'rien\n')
+        self.script('secrets')
+        self.script('secrets', '--all', code=1)
+
+    def test_branch_deletion_passes(self):
+        self.git('push', '-q', 'origin', 'main:essai')
+        self.git('push', 'origin', '--delete', 'essai')
+        self.assertEqual(self.remote('essai'), '')
+
+    def test_false_alarm_needs_a_dated_entry(self):
+        commit = self.commit('essai.txt', f'token = "{self.secret()}"\n')
+        entry = f'{commit}:essai.txt:github-pat:1'
+        self.assertIn(entry, self.script('secrets', code=1))
+        self.write(self.app/'.gitleaksignore', entry + '\n')
+        self.script('secrets')
+        self.assertIn(entry, self.run_in(self.app, sys.executable, 'scripts/check_exceptions.py', code=1))
+
+    def test_doubt_never_passes(self):
+        self.script('secrets', 'inconnu', code=2)
+        self.env['GITLEAKS'] = str(self.dir/'absent')
+        self.assertIn('ne pas conclure', self.script('secrets', code=2))
+        self.commit('propre.txt', 'rien\n')
+        self.git('push', 'origin', 'main', code=1)
+        (self.app/'.git').rename(self.dir/'ailleurs')
+        self.script('secrets', code=128)
+
+
+if __name__ == '__main__':
+    unittest.main()

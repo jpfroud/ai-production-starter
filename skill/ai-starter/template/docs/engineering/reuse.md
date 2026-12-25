@@ -1,7 +1,20 @@
-# Capitaliser sans mélanger les clients
+# Mettre à jour le socle, et lui rendre ce qu'on apprend
 
-1. Conserver le kit dans un dépôt template générique (privé recommandé) `ai-production-starter`, tag correspondant à la version validée. Les projets sont créés en copiant le template ; ils ne sont pas des branches métier du template. Ne pas publier de données privées ou reprendre du code sous licence incompatible.
-2. Distinguer socle (politiques, scripts, modèles, prompts, tests de CI) des choix d'application (specs, ADR, code, déploiement et risques). Le fichier starter.project.json enregistre la version du kit utilisée et les versions des outils réellement installées.
-3. À la fin d'un incrément, rechercher une erreur récurrente ou un gain de qualité réutilisable. Proposer une PR générique assainie : nouveau garde-fou déterministe, test, documentation ou modèle, sans noms de clients ni données/confidentialité. Ne pas partager la mémoire GStack entre clients ; la capitalisation est explicite et revue.
-4. Tester la modification dans un projet jetable, y compris les échecs voulus, vérifier compatibilité Windows/WSL selon cible. Faire une revue du diff de sécurité, taguer et documenter le changement. Un template ne propage pas automatiquement ses commits ; appliquer par PR de migration dans chaque projet concerné et conserver ses adaptations.
-5. Tous les mois (ou selon politique), vérifier releases GStack, Spec Kit, Claude Code, Codex et actions. Réexaminer les scripts et hooks, version/provenance, permissions, politique de mise à jour et tests. Ne jamais activer l'auto-update d'un outil agentique dans un environnement soumis à validation sans accord.
+Le socle (règles, scripts, modèles, tests) vient du kit ; les choix d'application (specs, ADR, code, risques) restent au projet. `starter.project.json` garde la version du kit et son commit.
+
+## Reprendre une nouvelle version du kit
+
+Le kit ne se propage pas tout seul : une correction n'arrive dans un projet que par une PR de ce projet. La faire à chaque jalon, et sans attendre si le kit corrige un défaut de sécurité.
+
+1. Depuis une copie du kit à une version étiquetée : `python3 starter.py compare --path CHEMIN_DU_PROJET`. La commande ne modifie rien. Elle classe chaque fichier : à ajouter, à remplacer tel quel, à fusionner à la main, retiré du modèle.
+2. Dans le projet, sur une branche dédiée : ajouter et remplacer les deux premières listes ; fusionner la troisième en gardant les adaptations du projet et, en cas de doute, la protection la plus stricte ; un document rempli par le projet (brief, décisions, plan, rapport) garde son contenu et ne reprend que les rubriques nouvelles ; supprimer les fichiers retirés que le projet n'utilise pas.
+3. Dans `starter.project.json`, mettre à jour `starter_version` et `starter_commit`, ajouter les champs nouveaux. Dans `active-profile.md`, compléter l'autonomie. Un champ `autonomy` absent vaut `guided` : c'est à la personne de choisir plus.
+4. Rejouer `check_starter.py`, les tests du socle et la CI du projet, puis ouvrir la PR en disant ce qui change pour la personne.
+
+## Rendre au kit ce qu'on apprend
+
+À chaque jalon, remplir `docs/project/lessons.md` : trois lignes au plus, chacune avec le garde-fou qui aurait évité le problème. Une leçon utile à d'autres projets devient une PR vers le kit, avec l'accord de la personne, sans nom, donnée ni citation. Un test ou un contrôle vaut mieux qu'une consigne ; tester aussi l'échec voulu. Ne pas partager la mémoire GStack entre projets.
+
+## Chaque mois
+
+Vérifier les versions de GStack, Spec Kit, de l'agent et des actions de CI : provenance, permissions, hooks, skills ajoutés ou retirés. Changer tag et commit ensemble dans `starter.project.json`, sur une branche, puis rejouer les contrôles. Aucune mise à jour automatique d'un outil agentique dans un environnement soumis à validation sans accord.

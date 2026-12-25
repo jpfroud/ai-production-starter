@@ -1,2 +1,3 @@
 # Profil actif : Entreprise
-Version 0.2.1. Ce fichier sera régénéré par le lanceur selon le choix explicite. Appliquer intégralement le socle Entreprise, les gates de livraison, le threat model, l'ASVS niveau 2 pour le web selon risque, les preuves et la revue indépendante. Voir profiles.md.
+
+Fichier régénéré par le lanceur selon le profil et l'autonomie choisis. Par défaut : socle Entreprise complet (gates de livraison, threat model, ASVS niveau 2 pour le web selon le risque, preuves, revue indépendante) et autonomie `autonomous`. Voir profiles.md et autonomy.md.

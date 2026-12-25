@@ -1,13 +1,21 @@
-# Plan actif et passage de relais
+# Où en est le projet
 
-Étape : initialisation du starter, aucun développement métier.
+Ce fichier décrit le présent, pour une session qui n'a rien d'autre. Ce qui est clos part dans la fiche du lot ou dans `docs/archive/`. Aucun secret.
 
-- Feature/spec active (vérifier l'état réel de Spec Kit) : aucune
-- Objectif / critères : initialiser et valider les outils ; obtenir le brief produit.
-- Dernier commit / branche vérifiés : à relever.
-- Travaux terminés et preuves : à compléter après exécution.
-- Prochaines actions : bootstrap → cadrage → validation du premier incrément.
-- Bloquants / décisions humaines : voir docs/project/decisions.md.
-- État des tests et CI : aucun pipeline applicatif.
+## Attendu de vous
 
-Mettre à jour avant fin de session et compaction. Ne pas y copier de données ou de secrets.
+| Action exacte | Pourquoi | Sans réponse, l'agent… | Depuis |
+|---|---|---|---|
+| Décrire l'application et répondre aux questions de `docs/project/brief.md` | Rien ne se conçoit sans ce cadrage | installe les outils, puis attend | la création |
+
+## État
+
+- Livré (version, essayée par qui, sur quoi) : rien
+- En cours (lot, branche, PR) : initialisation du socle
+- Ensuite, dans l'ordre : bootstrap → cadrage → validation du premier incrément
+- CI et contrôles : aucun pipeline applicatif
+- Dernier commit vérifié : à relever
+
+## Reprise
+
+Prochaine action exacte : invoquer `starter-bootstrap`.

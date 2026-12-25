@@ -1,0 +1,54 @@
+# Exemple NON ACTIF : à copier dans .github/workflows/ quand la CI de l'application produit un paquet.
+# C'est le bouton de la personne (onglet Actions, « Run workflow ») ; aucun agent ne le lance.
+# Il publie le paquet déjà construit et contrôlé par la CI sur ce commit, sans rien reconstruire ni exécuter du dépôt.
+# À adapter : le job « build » de la CI doit envoyer son résultat avec actions/upload-artifact, sous le nom « paquet ».
+# Barrière technique en plus : ajouter « environment: preversion » au job, avec un approbateur requis dans les réglages.
+name: Publier une préversion
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Numéro, par exemple 0.4.0-beta.2 (notes dans docs/releases/NUMÉRO.md)
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: publish-preview
+  cancel-in-progress: false
+jobs:
+  publish:
+    name: Publier la préversion
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # reprendre le paquet
+      checks: read # vérifier CI Success
+      contents: write # créer l'étiquette et la page
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, vérifier actualité
+        with:
+          persist-credentials: false
+      - name: Vérifier le numéro, les notes et la CI
+        id: verify
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[0-9]+$ ]] || stop "Numéro attendu : 1.2.3-beta.4"
+          [ -s "docs/releases/$VERSION.md" ] || stop "Notes absentes : docs/releases/$VERSION.md"
+          if gh api "repos/$GH_REPO/git/ref/tags/v$VERSION" >/dev/null 2>&1; then stop "v$VERSION existe déjà"; fi
+          url=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs?check_name=CI%20Success&filter=latest" --jq '
+            if (.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success")
+            then .check_runs[0].details_url else "" end')
+          [[ $url =~ /actions/runs/([0-9]+) ]] || stop "CI Success n'est pas vert sur $GITHUB_SHA"
+          echo "run=${BASH_REMATCH[1]}" >>"$GITHUB_OUTPUT"
+      - name: Reprendre le paquet de cette CI
+        run: |
+          gh run download "$RUN" --name paquet --dir paquet
+          cd paquet && sha256sum -- * >SHA256SUMS
+        env:
+          RUN: ${{ steps.verify.outputs.run }}
+      - name: Mettre la page en ligne
+        run: gh release create "v$VERSION" paquet/* --prerelease --target "$GITHUB_SHA" --title "Préversion $VERSION" --notes-file "docs/releases/$VERSION.md"

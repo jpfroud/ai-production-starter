@@ -1,0 +1,14 @@
+{
+  "guided": {
+    "label": "Guidée",
+    "policy": "L'agent prépare, code et teste dans le périmètre validé. La personne valide le cadrage, chaque plan de lot et chaque fusion. Pousser une branche de travail et ouvrir une PR demande son accord, donné une fois par lot."
+  },
+  "autonomous": {
+    "label": "Autonome",
+    "policy": "Après le cadrage, l'agent prend l'option qu'il recommanderait, la note dans la fiche du lot, pousse sa branche de travail et ouvre la PR. La personne fusionne. Il ne la sollicite que pour la liste fermée de docs/engineering/autonomy.md ou une information qu'elle seule possède."
+  },
+  "autonomous-merge": {
+    "label": "Autonome avec fusion",
+    "policy": "Comme « Autonome ». En plus, l'agent fusionne sa propre PR quand CI Success est vert sur son dernier commit et que la relecture indépendante ne laisse aucun point bloquant ou important. Une fusion n'est jamais une mise en production ; la liste fermée de docs/engineering/autonomy.md attend toujours un accord."
+  }
+}
