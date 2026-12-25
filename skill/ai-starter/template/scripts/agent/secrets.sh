@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Cherche des secrets dans les commits absents de tout dépôt distant : après « git commit », avant « git push ».
-#   bash scripts/agent/secrets.sh            la branche courante
-#   bash scripts/agent/secrets.sh COMMIT     ce commit et ceux qui le précèdent
-#   bash scripts/agent/secrets.sh --all      tout l'historique de la branche courante, comme en CI
+#   bash scripts/agent/secrets.sh                   la branche courante
+#   bash scripts/agent/secrets.sh COMMIT DISTANT    ce qu'une poussée de ce commit apprendrait à ce dépôt distant
+#   bash scripts/agent/secrets.sh --all             tout l'historique de la branche courante, comme en CI
 # Outil : gitleaks, version fixée et empreinte vérifiée. Autre exécutable : GITLEAKS=/chemin/gitleaks.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -31,12 +31,17 @@ download() {
     return 1
   fi
   case $file in
-    *.zip) unzip -p "$folder/$file" gitleaks.exe >"$folder/part" && mv "$folder/part" "$folder/gitleaks.exe" ;;
+    # Git Bash n'a pas toujours unzip ; le tar de Windows, lui, ouvre les .zip.
+    *.zip) "$(cygpath -S)/tar.exe" -xOf "$folder/$file" gitleaks.exe >"$folder/part" && mv "$folder/part" "$folder/gitleaks.exe" ;;
     *) tar -xzOf "$folder/$file" gitleaks >"$folder/part" && chmod +x "$folder/part" && mv "$folder/part" "$folder/gitleaks" ;;
   esac
 }
 
 git rev-parse --git-dir >/dev/null
+if [ -e .gitleaks.toml ]; then
+  echo "Un .gitleaks.toml peut taire une alerte sans accord : le retirer, et suivre docs/security/controls.md." >&2
+  exit 2
+fi
 if [ "${1:-}" = --all ]; then
   if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
     echo "Historique incomplet : « git fetch --unshallow », ou « fetch-depth: 0 » en CI." >&2
@@ -45,6 +50,10 @@ if [ "${1:-}" = --all ]; then
   range=$(git rev-parse --verify HEAD)
 elif commit=$(git rev-parse --verify --quiet "${1:-HEAD}^{commit}"); then
   range="$commit --not --remotes"
+  if [ $# -gt 1 ]; then
+    # Ce qu'un autre dépôt connaît déjà ne compte pas : celui-ci peut être public. Adresse sans nom : tout relire.
+    if [ -n "$(git config "remote.$2.url")" ]; then range="$range=$2"; else range=$commit; fi
+  fi
 elif [ $# = 0 ]; then
   echo "Aucun commit à contrôler."
   exit 0
@@ -61,8 +70,13 @@ if [ -z "${GITLEAKS:-}" ] && [ ! -x "$tool" ] && [ ! -x "$tool.exe" ]; then
   }
 fi
 
+# Git ne montre rien d'une fusion par défaut : un secret ajouté en la résolvant passerait inaperçu.
+merges=--remerge-diff
+git log -0 $merges >/dev/null 2>&1 || merges=-m # Git antérieur à 2.36
+
+# --no-color : avec « color.ui = always », gitleaks ne reconnaît plus rien et annonce un succès.
 status=0
-"$tool" git --redact --verbose --no-banner --exit-code 10 --log-opts="$range" . || status=$?
+"$tool" git --redact --verbose --no-banner --exit-code 10 --ignore-gitleaks-allow --log-opts="--no-color $merges $range" . || status=$?
 if [ "$status" = 10 ]; then
   cat >&2 <<'AIDE'
 Secret probable dans un commit. Ne pas pousser : l'historique partagé le garderait.

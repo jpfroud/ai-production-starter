@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = 'docs/security/exceptions.json'
 FIELDS = ('id', 'tool', 'reason', 'mitigation', 'approved_by', 'approved_on', 'expires_on')
+MAX_DAYS = 366  # une exception se réexamine au moins une fois par an
 # Fichiers d'exceptions lus directement par les outils : chaque ligne doit être dans le registre.
 IGNORE_FILES = {'.gitleaksignore': 'gitleaks', '.trivyignore': 'trivy'}
 UNREADABLE = ('.trivyignore.yaml', '.trivyignore.yml')
@@ -52,13 +53,16 @@ def check(root, today=None):
             errors.append(f'{name} : accord daté du futur ({approved}).')
         if expires < today:
             errors.append(f'{name} : expirée depuis le {expires}. Corriger, ou faire réexaminer par la personne responsable.')
+        if (expires - approved).days > MAX_DAYS:
+            errors.append(f'{name} : plus d\'un an entre accord et échéance.')
         covered.setdefault(item['tool'].strip().lower(), set()).update(entry.strip() for entry in entries)
     for file, tool in IGNORE_FILES.items():
         path = root / file
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines() if path.is_file() else [], 1):
-            entry = line.split('#', 1)[0].split()
-            if entry and entry[0] not in covered.get(tool, set()):
-                errors.append(f'{file}:{number} : {entry[0]} absent de {REGISTRY}.')
+            # Une empreinte gitleaks contient un chemin, donc parfois des espaces ; une ligne trivy porte des options.
+            entry = line.strip() if tool == 'gitleaks' else ' '.join(line.split()[:1])
+            if entry and not entry.startswith('#') and entry not in covered.get(tool, set()):
+                errors.append(f'{file}:{number} : {entry} absent de {REGISTRY}.')
     for file in UNREADABLE:
         if (root / file).exists():
             errors.append(f'{file} n\'est pas lu par ce contrôle : utiliser .trivyignore, ou adapter le script.')

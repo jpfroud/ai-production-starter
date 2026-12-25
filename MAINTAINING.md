@@ -10,7 +10,7 @@ Ce dépôt est public. Ni nom de projet, de personne ou d'entreprise, ni donnée
 4. Mettre `TEST-REPORT.md` à jour avec ce qui a été réellement exécuté, et ce qui ne l'a pas été.
 5. Relecture indépendante, CI verte, fusion, puis étiquette `vX.Y.Z` sur le commit fusionné.
 
-L'empreinte d'une version étiquetée (`skill/ai-starter/manifests/X.Y.Z.sha256`) ne change plus : c'est elle qui permet à `compare` de reconnaître un fichier resté d'origine dans un projet.
+L'empreinte d'une version étiquetée (`skill/ai-starter/manifests/X.Y.Z.sha256`) ne change plus, et la commande le refuse : c'est elle qui permet à `compare` de reconnaître un fichier resté d'origine dans un projet.
 
 ## Faire arriver un changement dans les projets
 

@@ -142,13 +142,13 @@ class CompareTests(Base):
     def setUp(self):
         super().setUp()
         self.kit = self.dir/'kit'
-        self.old = {'same.md': 'a', 'changed.md': 'v1', 'both.md': 'v1', 'local.md': 'a', 'gone.md': 'a', 'erased.md': 'v1', 'erased-same.md': 'a'}
+        self.old = {'same.md': 'a', 'changed.md': 'v1', 'both.md': 'v1', 'local.md': 'a', 'gone.md': 'a', 'gone-local.md': 'a', 'erased.md': 'v1', 'erased-same.md': 'a'}
         new = {'same.md': 'a', 'changed.md': 'v2', 'both.md': 'v2', 'local.md': 'a', 'erased.md': 'v2', 'erased-same.md': 'a', 'new.md': 'a', 'caught-up.md': 'a'}
         for name, text in new.items():
             self.write('kit/template', name, text)
         (self.kit/'manifests').mkdir()
         (self.kit/'manifests/0.1.0.sha256').write_text(''.join(f'{m.digest(text.encode())}  {name}\n' for name, text in self.old.items()), encoding='utf-8')
-        for name, text in {'same.md': 'a', 'changed.md': 'v1', 'both.md': 'projet', 'local.md': 'projet', 'gone.md': 'a', 'caught-up.md': 'a', 'own.md': 'x',
+        for name, text in {'same.md': 'a', 'changed.md': 'v1', 'both.md': 'projet', 'local.md': 'projet', 'gone.md': 'a', 'gone-local.md': 'projet', 'caught-up.md': 'a', 'own.md': 'x',
                            'starter.project.json': '{"starter_version": "0.1.0"}'}.items():
             self.write('projet', name, text)
         for attribute, value in (('TEMPLATE', self.kit/'template'), ('MANIFESTS', self.kit/'manifests')):
@@ -166,7 +166,7 @@ class CompareTests(Base):
         version, groups = m.compare(self.dir/'projet')
         self.assertEqual(version, '0.1.0')
         self.assertEqual(groups, {'add': ['new.md'], 'replace': ['changed.md'], 'merge': ['both.md'], 'retired': ['gone.md'],
-                                  'deleted': ['erased-same.md', 'erased.md'], 'kept': ['local.md'], 'current': ['caught-up.md', 'same.md']})
+                                  'deleted': ['erased-same.md', 'erased.md'], 'kept': ['gone-local.md', 'local.md'], 'current': ['caught-up.md', 'same.md']})
         code, out, _ = quiet(m.main, ['compare', '--path', str(self.dir/'projet')])
         self.assertEqual(code, 0)
         self.assertIn('Lecture seule', out)
@@ -174,8 +174,9 @@ class CompareTests(Base):
         self.assertEqual(self.snapshot(self.dir/'projet'), before)
 
     def test_windows_line_endings_are_not_a_change(self):
-        (self.dir/'projet/changed.md').write_bytes(b'v1')
-        self.assertEqual(m.digest(b'a\r\nb\r\n'), m.digest(b'a\nb\n'))
+        (self.kit/'template/same.md').write_bytes(b'a\nb\n')
+        (self.dir/'projet/same.md').write_bytes(b'a\r\nb\r\n')
+        self.assertIn('same.md', m.compare(self.dir/'projet')[1]['current'])
 
     def test_unknown_origin_is_refused(self):
         for text in ('{"starter_version": "9.9.9"}', '{"starter_version": "../0.1.0"}', '{}'):
@@ -193,6 +194,23 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(manifest.is_file(), 'lancer : python3 starter.py manifest')
         self.assertEqual(m.read_manifest(manifest), m.fingerprints(m.TEMPLATE),
                          'modèle modifié : changer starter_version si la version est déjà publiée, puis lancer « python3 starter.py manifest »')
+
+    @unittest.skipUnless(HAS_GIT, 'Git absent')
+    def test_published_manifest_is_never_rewritten(self):
+        with tempfile.TemporaryDirectory() as name:
+            kit = Path(name)
+            for command in (('init', '-q'), ('-c', 'user.name=Essai', '-c', 'user.email=essai@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'x')):
+                subprocess.run(['git', *command], cwd=kit, check=True)
+            with patch.object(m, 'ROOT', kit), patch.object(m, 'MANIFESTS', kit/'manifests'), patch.object(m, 'fingerprints', return_value={'a.md': '1'}) as found:
+                manifest = m.write_manifest()
+                found.return_value = {'a.md': '2'}
+                m.write_manifest()  # pas encore publiée
+                subprocess.run(['git', 'tag', f'v{m.VERSION}'], cwd=kit, check=True)
+                m.write_manifest()  # publiée, mais identique
+                found.return_value = {'a.md': '3'}
+                with self.assertRaises(ValueError):
+                    m.write_manifest()
+                self.assertEqual(m.read_manifest(manifest), {'a.md': '2'})
 
     def test_changelog_starts_with_this_version(self):
         titles = re.findall(r'^## (\d+\.\d+\.\d+) — ', read(HERE/'CHANGELOG.md'), re.M)

@@ -83,7 +83,7 @@ class ExceptionTests(Folder):
         self.assertIn('expirée', self.check(self.item(expires_on='2030-06-14'))[0])
 
     def test_incomplete_or_malformed(self):
-        for change in ({'approved_by': ' '}, {'entries': []}, {'entries': 'abc'}, {'reason': None}, {'expires_on': 'bientôt'}, {'approved_on': '2030-06-16'}):
+        for change in ({'approved_by': ' '}, {'entries': []}, {'entries': 'abc'}, {'reason': None}, {'expires_on': 'bientôt'}, {'approved_on': '2030-06-16'}, {'expires_on': '2031-06-03'}):
             with self.subTest(change=change):
                 self.assertEqual(len(self.check(self.item(**change))), 1)
         self.assertEqual(len(self.check(self.item(), self.item())), 1)
@@ -98,10 +98,16 @@ class ExceptionTests(Folder):
     def test_every_ignored_line_is_registered_for_its_tool(self):
         self.write('.gitleaksignore', '# commentaire\n\nabc:essai.js:generic:1\n')
         self.assertEqual(self.check(self.item()), [])
-        self.write('.trivyignore', 'CVE-2030-0001 exp:2031-01-01\n')
+        self.write('.trivyignore', '# commentaire\nCVE-2030-0001 exp:2031-01-01\n')
         self.assertIn('CVE-2030-0001', self.check(self.item())[0])
         self.assertEqual(self.check(self.item(), self.item(id='EXC-02', tool='Trivy', entries=['CVE-2030-0001'])), [])
         self.assertTrue(self.check(self.item(tool='trivy', entries=['CVE-2030-0001'])))
+
+    def test_ignored_path_may_contain_spaces(self):
+        entry = 'abc:mon guide #1.md:generic:1'
+        self.write('.gitleaksignore', entry + '\n')
+        self.assertIn(entry, self.check(self.item())[0])
+        self.assertEqual(self.check(self.item(entries=[entry])), [])
 
     def test_unread_format_fails(self):
         self.write('.trivyignore.yaml', 'vulnerabilities: []')

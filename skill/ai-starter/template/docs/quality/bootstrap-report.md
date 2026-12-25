@@ -9,7 +9,7 @@ GStack / Spec Kit / agent : non installés ni vérifiés dans ce projet. Aucun p
 | Spec Kit et constitution | | Non vérifié |
 | Permissions / confidentialité | | Non vérifié |
 | Validation locale starter | | À exécuter |
-| Contrôle des secrets avant poussée (`core.hooksPath`) | | Non vérifié |
+| Contrôle des secrets avant poussée (`.git/hooks/pre-push`) | | Non vérifié |
 | Préparation des sessions cloud, si utilisées | | Non vérifié |
 | CI produit et règles distantes | | Produit non défini |
 

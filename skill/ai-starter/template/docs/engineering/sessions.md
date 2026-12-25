@@ -18,7 +18,7 @@ Valeurs de départ du kit, à ajuster avec la personne. Ce ne sont pas des limit
 |---|---|
 | Effort | Moyen (`effortLevel` dans `.claude/settings.json`) ; plus haut le temps d'un problème difficile |
 | Lots en parallèle | 3 au plus, sur des zones de fichiers distinctes |
-| Relecture | Une par livraison ; après une correction, ne relire que la correction |
+| Relecture | Une par PR ; après une correction, ne relire que la correction |
 | Passage de relais | Fin du lot, ou vers 150 000 jetons de contexte |
 | Pause | Vers 95 % du quota de la période |
 
@@ -32,7 +32,7 @@ Valeurs de départ du kit, à ajuster avec la personne. Ce ne sont pas des limit
 
 ## Deux lots en parallèle
 
-Interfaces figées avant de commencer, une zone de fichiers par lot, un seul écrivain par fichier, une branche par lot. Les fichiers communs (dépendances, migrations, traductions, `current.md`) ont un seul lot propriétaire. Intégrer un lot à la fois, avec les tests.
+Interfaces figées avant de commencer, une zone de fichiers par lot, un seul écrivain par fichier, une branche par lot. Les fichiers communs (dépendances, migrations, traductions) ont un seul lot propriétaire. `current.md` revient au pilotage : chaque lot note son état et ses questions dans sa fiche, le pilotage les y reporte. Intégrer un lot à la fois, avec les tests.
 
 ## Pause avant la limite
 

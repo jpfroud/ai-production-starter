@@ -10,6 +10,9 @@ import subprocess
 import sys
 import tempfile
 
+if sys.version_info < (3, 11):
+    raise SystemExit(f'Python 3.11 ou plus récent est nécessaire ; celui-ci est en {sys.version.split()[0]}. L\'installer depuis python.org, puis relancer.')
+
 ROOT = Path(__file__).resolve().parent
 TEMPLATE = ROOT / 'template'
 MANIFESTS = ROOT / 'manifests'
@@ -94,7 +97,7 @@ def choose_autonomy():
     return choose('Autonomie', {
         'guided': 'Guidée — vous validez chaque plan et chaque fusion',
         'autonomous': 'Autonome — l\'agent décide et note ; vous fusionnez',
-        'autonomous-merge': 'Autonome avec fusion — il fusionne aussi, CI verte et relecture propre',
+        'autonomous-merge': 'Autonome avec fusion — il fusionne aussi ce qui est vert, relu et sans risque particulier',
     }, 'autonomous')
 
 
@@ -169,7 +172,7 @@ def compare(project):
         here = digest(path.read_bytes()) if path.is_file() else None
         old, new = before.get(name), after.get(name)
         if new is None:
-            group = 'retired' if here else None
+            group = ('retired' if here == old else 'kept') if here else None
         elif here == new:
             group = 'current'
         elif here is None:
@@ -200,7 +203,7 @@ def print_comparison(project):
             print(f'\n{title} : {len(result[key])}')
             for name in result[key]:
                 print(f'  {name}')
-    print(f'\nDéjà à jour : {len(result["current"])}. Adaptés par le projet, inchangés dans le modèle : {len(result["kept"])}.')
+    print(f'\nDéjà à jour : {len(result["current"])}. Adaptés par le projet, rien de neuf dans le modèle : {len(result["kept"])}.')
     print('Champs de starter.project.json et docs/engineering/active-profile.md : voir docs/engineering/reuse.md.')
 
 
@@ -213,8 +216,11 @@ def read_manifest(path):
 def write_manifest():
     """Mainteneurs du kit : fige l'empreinte du modèle pour la version courante."""
     MANIFESTS.mkdir(exist_ok=True)
-    target = MANIFESTS / f'{VERSION}.sha256'
-    write_text(target, ''.join(f'{value}  {name}\n' for name, value in fingerprints(TEMPLATE).items()))
+    target, found = MANIFESTS / f'{VERSION}.sha256', fingerprints(TEMPLATE)
+    tag = ['git', '-C', str(ROOT), 'rev-parse', '--verify', '--quiet', f'refs/tags/v{VERSION}']
+    if target.is_file() and read_manifest(target) != found and subprocess.run(tag, capture_output=True, check=False).returncode == 0:
+        raise ValueError(f'v{VERSION} est déjà publiée : changer starter_version avant de figer un modèle modifié.')
+    write_text(target, ''.join(f'{value}  {name}\n' for name, value in found.items()))
     return target
 
 
@@ -295,7 +301,7 @@ def main(argv=None):
         autonomy = args.autonomy or (choose_autonomy() if asked else 'autonomous')
         path = args.path
         while not path:
-            raw = input('Chemin du nouveau projet (ex. ./mon-app) : ').strip()
+            raw = input('Chemin du nouveau projet (ex. ../mon-app) : ').strip()
             if raw:
                 path = Path(raw)
         target = create(path, profile, agent, autonomy, not args.no_git)

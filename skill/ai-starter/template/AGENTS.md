@@ -50,14 +50,14 @@
 - Nouvelle application : bootstrap → questions du brief → brief → constitution → architecture proportionnée et choix build/buy → premier parcours complet, montré tôt → validation humaine du périmètre et des choix structurants.
 - Fonctionnalité significative : Spec Kit specify, clarify, plan, checklist, tasks, analyze ; revue du plan avant de coder ; implement par petites tranches ; converge ; une revue indépendante, QA et CI.
 - Bug : reproduire d'abord, chercher la cause avant de corriger, écrire le test qui échoue si c'est faisable, corriger au plus juste, relire et tester. Le suivre dans `docs/quality/corrections.md` jusqu'à l'essai sur la version livrée.
-- Changement trivial : flux réduit, mêmes protections de CI et de données. Changement risqué (droits, données, argent, migrations, secrets, exposition réseau, intégration critique) : plan écrit et revue dédiée.
+- Changement trivial : flux réduit, mêmes protections de CI et de données. Changement risqué (droits, données, argent, migrations, secrets, exposition réseau, intégration critique, CI et hooks) : plan écrit, revue dédiée, et fusion par la personne, prévenue en mots simples.
 - Chaque incrément part de critères d'acceptation et livre un parcours complet. Aucun travail déclaré terminé sans preuve.
 - Celui qui écrit ne relit pas : agents en lecture seule de ce dépôt ou session neuve. Une revue par IA ne remplace pas la validation métier ou sécurité humaine.
 - Ne pas interrompre la personne sans nécessité : en local, préférer des ressources jetables qui ne demandent aucune confirmation (conteneurs `--rm` arrêtés par `docker stop`, nouvelle base de test plutôt que `dropdb` ou `docker rm -f`) et modifier les fichiers avec les outils d'édition de l'agent.
 
 ## Sessions et documents
 
-- Une session et une fiche par lot, effort moyen, une revue indépendante par livraison. Voir `docs/engineering/sessions.md`.
+- Une session et une fiche par lot, effort moyen, une seule revue indépendante par PR. Voir `docs/engineering/sessions.md`.
 - À la reprise, lire `docs/plans/current.md` puis la fiche du lot en cours, et `git status` avant d'éditer. Le reste à la demande. Ne pas écraser les modifications humaines.
 - Avant de s'arrêter, consigner l'état réel dans ces deux fichiers, sans secret.
 - Les documents relus à chaque session ont une taille maximale, contrôlée par `scripts/check_project_docs.py`. À chaque fin de lot, ce qui est clos part dans `docs/archive/`, qu'on ne lit pas par défaut.

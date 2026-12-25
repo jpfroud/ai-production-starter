@@ -19,7 +19,7 @@ full_history() {
   fi
 }
 
-install_from() { # un fichier de verrouillage ; les scripts d'installation des paquets ne sont pas exécutés
+install_from() { # un fichier de verrouillage ; npm et pnpm n'exécutent pas les scripts d'installation des paquets
   local file state
   file=$(basename "$1")
   cd "$(dirname "$1")" || return 1
@@ -53,17 +53,17 @@ dependencies() { # verrous à la racine ou un dossier plus bas
 }
 
 push_check() {
-  local current hooks
-  # Git ignore un hook non exécutable, ce qui arrive après un premier commit fait sous Windows.
-  [ -x .githooks/pre-push ] || chmod +x .githooks/pre-push || return 1
-  current=$(git config --get core.hooksPath)
-  [ "$current" = .githooks ] && { echo "actif"; return 0; }
-  hooks=$(git rev-parse --git-path hooks) || return 1
-  if [ -n "$current" ] || [ -n "$(find "$hooks" -type f ! -name '*.sample' 2>/dev/null)" ]; then
-    echo "NON ACTIVÉ : d'autres hooks Git existent dans $hooks ; y appeler scripts/agent/secrets.sh"
+  local hook
+  hook=$(git rev-parse --git-path hooks)/pre-push || return 1
+  if grep -qs '\.githooks/pre-push' "$hook"; then echo "actif"; return 0; fi
+  if [ -e "$hook" ] || [ -n "$(git config core.hooksPath)" ]; then
+    echo "NON ACTIVÉ : d'autres hooks Git sont en place ; vérifier que $hook appelle .githooks/pre-push"
     return 0
   fi
-  git config core.hooksPath .githooks && echo "activé"
+  # Un seul hook, posé hors du dépôt : avec core.hooksPath, ouvrir la branche d'un inconnu activerait tous les siens.
+  mkdir -p "$(dirname "$hook")" &&
+    printf '#!/bin/sh\n[ ! -f .githooks/pre-push ] || exec bash .githooks/pre-push "$@"\n' >"$hook" &&
+    chmod +x "$hook" && echo "activé"
 }
 
 pin() { # outil, champ : tag ou commit fixé dans starter.project.json, vide si absent
@@ -123,14 +123,20 @@ gstack() {
 }
 
 spec_kit() {
-  local tag commit
+  local tag commit url
   tag=$(pin spec_kit tag) && commit=$(pin spec_kit commit) || return 1
   if [ -z "$tag" ] || [ -z "$commit" ]; then
     echo "version non fixée dans starter.project.json, passé"
     return 0
   fi
   if ! command -v specify >/dev/null; then
-    uv tool install --quiet specify-cli --from "git+https://github.com/github/spec-kit.git@$commit" || return 1
+    # GitHub sert aussi, sous la même adresse, les commits des copies faites par d'autres : exiger celui de l'étiquette.
+    url=https://github.com/github/spec-kit.git
+    if ! grep -q "^$commit" <<<"$(git ls-remote "$url" "refs/tags/$tag" "refs/tags/$tag^{}")"; then
+      echo "la version $tag ne correspond pas au commit $commit : rien n'est installé"
+      return 1
+    fi
+    uv tool install --quiet specify-cli --from "git+$url@$commit" || return 1
   fi
   if grep -qxF "specify-cli v${tag#v}" <<<"$(uv tool list 2>/dev/null)"; then
     echo "$tag prêt"

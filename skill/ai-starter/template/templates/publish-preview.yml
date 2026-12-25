@@ -1,7 +1,9 @@
 # Exemple NON ACTIF : à copier dans .github/workflows/ quand la CI de l'application produit un paquet.
 # C'est le bouton de la personne (onglet Actions, « Run workflow ») ; aucun agent ne le lance.
 # Il publie le paquet déjà construit et contrôlé par la CI sur ce commit, sans rien reconstruire ni exécuter du dépôt.
-# À adapter : le job « build » de la CI doit envoyer son résultat avec actions/upload-artifact, sous le nom « paquet ».
+# À adapter : le job « build » de la CI doit envoyer son résultat avec actions/upload-artifact, sous le nom « paquet »,
+# et la CI doit tourner aussi au « push » sur main : le bouton la cherche sur le commit publié.
+# Lancé depuis une autre branche, il se fie aux contrôles que cette branche définit.
 # Barrière technique en plus : ajouter « environment: preversion » au job, avec un approbateur requis dans les réglages.
 name: Publier une préversion
 on:

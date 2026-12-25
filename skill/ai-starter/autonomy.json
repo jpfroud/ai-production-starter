@@ -9,6 +9,6 @@
   },
   "autonomous-merge": {
     "label": "Autonome avec fusion",
-    "policy": "Comme « Autonome ». En plus, l'agent fusionne sa propre PR quand CI Success est vert sur son dernier commit et que la relecture indépendante ne laisse aucun point bloquant ou important. Une fusion n'est jamais une mise en production ; la liste fermée de docs/engineering/autonomy.md attend toujours un accord."
+    "policy": "Comme « Autonome ». En plus, l'agent fusionne sa propre PR quand tous ses contrôles sont verts sur le dernier commit, CI Success compris, et qu'une relecture indépendante ne laisse aucun point bloquant ou important. La personne fusionne elle-même les changements risqués, dont la liste est dans AGENTS.md. Une fusion n'est jamais une mise en production ; la liste fermée de docs/engineering/autonomy.md attend toujours un accord."
   }
 }

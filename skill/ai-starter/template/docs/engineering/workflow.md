@@ -23,7 +23,7 @@ Bootstrap validé → questions de `docs/project/brief.md`, posées en un seul m
 | Préparer | `/speckit-checklist` → `/speckit-tasks` → `/speckit-analyze` | Cohérence, critères testables ; checklists approuvées selon responsabilités |
 | Réaliser | Une session et une fiche par lot (`sessions.md`) ; `/speckit-implement` une tranche à la fois ; tests et docs associés | Vérification rapide à chaque tranche |
 | Converger | `/speckit-converge` ; corriger les écarts | Critères réellement démontrés |
-| Revoir | Une revue par livraison : GStack review ou enterprise-reviewer, plus enterprise-security-reviewer selon le risque ; après correction, relire la correction seulement | Constats bloquants et importants résolus, revue humaine des sujets sensibles |
+| Revoir | Une revue par PR, selon le profil : GStack review ou enterprise-reviewer, plus enterprise-security-reviewer selon le risque ; après correction, relire la correction seulement | Constats bloquants et importants résolus, revue humaine des sujets sensibles |
 | QA | GStack qa/qa-only + automatisation Playwright ou équivalent | Parcours principaux, droits, erreurs, rendu réel ; `docs/quality/usage-checklist.md` avant une livraison |
 | PR | CI Success, revue, preuve de qualité, approbations | Fusion par la personne, ou par l'agent au niveau `autonomous-merge` |
 | Livrer | Préversion tôt et souvent (`delivery.md`) ; vérification de l'artefact, préprod, approbation prod | Bouton actionné par la personne ; checklist release |

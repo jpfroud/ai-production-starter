@@ -7,7 +7,7 @@ Pour chaque changement significatif :
 - [ ] Spec/acceptation et décision métier applicables identifiées ; aucune inconnue bloquante ; non-objectifs respectés.
 - [ ] Code proportionné, architecture et droits côté serveur respectés ; changement documenté ; ADR si décision structurante.
 - [ ] Tests unitaires/intégration adaptés, cas négatifs et régression ; E2E des parcours modifiés ; pas de baisse de protection injustifiée.
-- [ ] Une revue indépendante de la livraison, sécurité comprise selon le risque ; QA réelle si applicable ; constats bloquants corrigés ou exception humaine approuvée.
+- [ ] Revue indépendante de la PR selon le profil, sécurité comprise selon le risque ; QA réelle si applicable ; constats bloquants corrigés ou exception humaine approuvée.
 - [ ] CI complète sur le SHA de la PR, scans, build et agrégat requis réussis ; rapports consultables ; aucune exception non approuvée ou expirée.
 - [ ] Migrations/configuration/observabilité et procédures adaptées ; aucun secret ou donnée client réelle ; documentation et plan mis à jour.
 - [ ] Corrections demandées suivies dans `docs/quality/corrections.md`, « corrigé » seulement avec un commit, « rejoué » seulement sur la version livrée.

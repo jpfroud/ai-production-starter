@@ -69,7 +69,7 @@ Redémarrer une session si nécessaire. Utiliser `/memory`, `/hooks`, `/permissi
 
 ## E. Contrôles locaux et sessions cloud
 
-- `bash scripts/agent/prepare.sh` installe les dépendances verrouillées et active le contrôle des secrets avant chaque poussée (`core.hooksPath` du dépôt, `.githooks/pre-push`). S'il existe déjà d'autres hooks Git, il ne change rien et le dit.
+- `bash scripts/agent/prepare.sh` installe les dépendances verrouillées et active le contrôle des secrets avant chaque poussée (`.git/hooks/pre-push`, qui appelle `.githooks/pre-push`). Si d'autres hooks Git occupent la place, il ne change rien et le dit.
 - `python3 scripts/check_project_docs.py` et `python3 scripts/check_exceptions.py` tournent aussi en CI.
 - Dans un conteneur cloud de Claude Code, le hook `SessionStart` lance cette préparation tout seul. Ses limites sont dans `docs/engineering/sessions.md`. Une étape propre au projet (compilation, navigateurs de test, base éphémère) se met dans `scripts/agent/prepare-project.sh`.
 

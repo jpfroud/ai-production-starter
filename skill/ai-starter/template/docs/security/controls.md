@@ -6,7 +6,7 @@ Statuts : À définir / Configuré / Exécuté (résultat daté) / Bloquant vér
 |---|---|---|---|---|---|
 | SEC-01 | Inventaire dépendances + SCA direct/transitif | À choisir | — | À définir | — |
 | SEC-02 | Analyse statique sécurité | À choisir | — | À définir | — |
-| SEC-03 | Détection secrets | Gitleaks, fourni par le socle : avant chaque poussée et tout l'historique en CI | — | Configuré | — |
+| SEC-03 | Détection secrets | Gitleaks, fourni par le socle : avant chaque poussée, et en CI sur l'historique de la branche examinée | — | Configuré | — |
 | SEC-04 | Auth et autorisations négatives | À définir | — | À définir | — |
 | SEC-05 | Scan artefact et OS, SBOM, provenance | À définir | — | À définir | — |
 | SEC-06 | DAST préproduction autorisé | À définir | — | À définir | — |
@@ -32,4 +32,4 @@ Registre unique : `docs/security/exceptions.json`, vide au départ. Une entrée 
 }
 ```
 
-`python3 scripts/check_exceptions.py` échoue sur une exception expirée ou incomplète, et sur toute ligne de `.gitleaksignore` ou `.trivyignore` absente du registre. Pour un outil qui prend ses exceptions en option, `--list OUTIL` donne ses entrées, une par ligne. Une exception expirée bloque la CI jusqu'à réexamen ; l'agent ne remplit jamais `approved_by` au nom de quelqu'un.
+`python3 scripts/check_exceptions.py` échoue sur une exception expirée, incomplète ou accordée pour plus d'un an, et sur toute ligne de `.gitleaksignore` ou `.trivyignore` absente du registre. Pour un outil qui prend ses exceptions en option, `--list OUTIL` donne ses entrées, une par ligne. Les autres façons de taire gitleaks n'ont pas cours : `gitleaks:allow` reste sans effet, `.gitleaks.toml` est refusé. Une exception expirée bloque la CI jusqu'à réexamen ; l'agent ne remplit jamais `approved_by` au nom de quelqu'un.

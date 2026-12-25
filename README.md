@@ -40,7 +40,7 @@ Les trois gardent CI, tests, mises à jour, sécurité minimale, GStack et Spec 
 |---|---|
 | Guidée | Vous validez chaque plan et chaque fusion |
 | Autonome (par défaut) | L'agent décide et note ; vous fusionnez |
-| Autonome avec fusion | Il fusionne aussi, si la CI est verte et la relecture propre |
+| Autonome avec fusion | Il fusionne aussi, si la CI est verte et la relecture propre, sauf les changements risqués |
 
 À tous les niveaux, votre accord écrit reste nécessaire pour la production, une dépense, des données réelles, une action irréversible ou publique, et toute protection affaiblie.
 

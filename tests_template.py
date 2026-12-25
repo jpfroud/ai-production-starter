@@ -89,8 +89,14 @@ class GeneratedProjectTests(Project):
 
 
 class PrepareTests(Project):
+    def serve(self, source, url):
+        """Répond avec ce dépôt local aux demandes faites à cette adresse ; rend son dernier commit."""
+        with (self.home/'.gitconfig').open('a', encoding='utf-8') as config:
+            config.write(f'[url "{source.as_uri()}"]\n\tinsteadOf = {url}\n')
+        return self.git('rev-parse', 'HEAD', folder=source).strip()
+
     def fake_gstack(self, **files):
-        """Dépôt local servi à la place de celui de GStack ; ses commandes notent ce qu'on leur demande."""
+        """Ses commandes notent ce qu'on leur demande."""
         source = self.dir/'gstack'
         record = 'echo "$(basename "$0") $*" >>"$HOME/gstack.log"\n'
         self.write(source/'VERSION', '9.9.9\n')
@@ -99,9 +105,7 @@ class PrepareTests(Project):
         self.write(source/'setup', files.get('setup') or '#!/usr/bin/env bash\ncase $* in --help) echo "--pack --yes"; exit ;; esac\n' + record)
         for command in (('init', '-q'), ('add', '-A'), ('update-index', '--chmod=+x', 'setup', 'bin/gstack-config'), ('commit', '-qm', 'x'), ('tag', '-am', 'x', 'v9.9.9')):
             self.git(*command, folder=source)
-        with (self.home/'.gitconfig').open('a', encoding='utf-8') as config:
-            config.write(f'[url "{source.as_uri()}"]\n\tinsteadOf = https://github.com/garrytan/gstack.git\n')
-        return self.git('rev-parse', 'HEAD', folder=source).strip()
+        return self.serve(source, 'https://github.com/garrytan/gstack.git')
 
     def pin(self, **tools):
         path = self.app/'starter.project.json'
@@ -123,18 +127,30 @@ class PrepareTests(Project):
         self.assertIn('aucun verrou', first)
         self.assertIn('poussée : activé', first)
         self.assertIn('poussée : actif', self.script('prepare'))
-        self.assertEqual(self.git('config', 'core.hooksPath').strip(), '.githooks')
         self.assertEqual(self.git('status', '--porcelain'), '')
         self.assertEqual([path.name for path in self.home.iterdir()], ['.gitconfig'])
 
     def test_other_git_hooks_are_kept(self):
-        self.write(self.app/'.git/hooks/pre-commit', '#!/bin/sh\n')
+        hook = self.app/'.git/hooks/pre-push'
+        self.write(hook, 'personnel\n')
         self.assertIn('NON ACTIVÉ', self.script('prepare'))
-        self.git('config', 'core.hooksPath', code=1)
-        (self.app/'.git/hooks/pre-commit').unlink()
+        self.assertEqual(hook.read_text(encoding='utf-8'), 'personnel\n')
+        hook.unlink()
         self.git('config', 'core.hooksPath', 'ailleurs')
         self.assertIn('NON ACTIVÉ', self.script('prepare'))
-        self.assertEqual(self.git('config', 'core.hooksPath').strip(), 'ailleurs')
+        self.assertFalse(hook.exists() or (self.app/'ailleurs').exists())
+        self.write(self.app/'ailleurs/pre-push', 'sh .githooks/pre-push "$@"\n')
+        self.assertIn('poussée : actif', self.script('prepare'))
+
+    def test_opening_a_branch_runs_none_of_its_hooks(self):
+        self.script('prepare')
+        self.git('switch', '-qc', 'inconnue')
+        self.write(self.app/'.githooks/post-checkout', '#!/bin/sh\n: >"$HOME/execute"\n', executable=True)
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'Hook ajoute')
+        self.git('switch', '-q', 'main')
+        self.git('switch', '-q', 'inconnue')
+        self.assertFalse((self.home/'execute').exists())
 
     def test_shallow_clone_is_completed(self):
         self.commit('a.txt', 'a')
@@ -205,13 +221,23 @@ class PrepareTests(Project):
         self.write(tools/'uv', '#!/usr/bin/env bash\necho "uv $*" >>"$HOME/uv.log"\ncase $* in\n'
                    '  *install*) printf "#!/bin/sh\\n" >"$HOME/.local/bin/specify"; chmod +x "$HOME/.local/bin/specify" ;;\n'
                    '  "tool list") echo "specify-cli v8.8.8" ;;\nesac\n', executable=True)
-        self.pin(spec_kit={'tag': 'v8.8.8', 'commit': 'b' * 40})
+        self.git('tag', 'v8.8.8')
+        self.git('tag', '-am', 'x', 'v8.8.7')
+        commit = self.serve(self.app, 'https://github.com/github/spec-kit.git')
+        self.pin(spec_kit={'tag': 'v8.8.8', 'commit': 'b' * 40})  # un commit que l'étiquette ne désigne pas
+        self.assertIn("rien n'est installé", self.script('prepare', '--tools', code=1))
+        self.assertFalse((self.home/'uv.log').exists())
+        self.pin(spec_kit={'tag': 'v8.8.7', 'commit': commit})  # étiquette annotée, puis simple
+        self.assertIn('autre version que v8.8.7', self.script('prepare', '--tools'))
+        (tools/'specify').unlink()
+        (self.home/'uv.log').unlink()
+        self.pin(spec_kit={'tag': 'v8.8.8', 'commit': commit})
         for _ in range(2):
             self.assertIn('Spec Kit : v8.8.8 prêt', self.script('prepare', '--tools'))
         calls = (self.home/'uv.log').read_text(encoding='utf-8').splitlines()
         self.assertEqual([call for call in calls if 'install' in call],
-                         ['uv tool install --quiet specify-cli --from git+https://github.com/github/spec-kit.git@' + 'b' * 40])
-        self.pin(spec_kit={'tag': 'v8.8.9', 'commit': 'b' * 40})
+                         ['uv tool install --quiet specify-cli --from git+https://github.com/github/spec-kit.git@' + commit])
+        self.pin(spec_kit={'tag': 'v8.8.9', 'commit': commit})
         self.assertIn('autre version que v8.8.9', self.script('prepare', '--tools'))
 
     def test_cloud_session_gets_the_report_even_after_a_failure(self):
@@ -274,11 +300,41 @@ class SecretTests(Project):
         self.commit('propre.txt', 'rien\n')
         self.script('secrets')
         self.script('secrets', '--all', code=1)
+        self.git('push', 'origin', 'main')
         self.git('checkout', '-q', '--orphan', 'neuve')  # le résultat ne dépend pas des autres branches
         (self.app/'essai.txt').unlink()
         self.git('add', '-A')
         self.git('commit', '-qm', 'Neuve')
         self.script('secrets', '--all')
+
+    def test_what_another_remote_already_has_is_checked_again(self):
+        self.commit('essai.txt', f'token = "{self.secret()}"\n')
+        self.git('push', '--no-verify', '-q', 'origin', 'main')  # connu du dépôt privé
+        self.git('init', '-q', '--bare', 'public.git', folder=self.dir)
+        public = (self.dir/'public.git').as_uri()
+        self.git('push', public, 'main', code=1)
+        self.git('remote', 'add', 'public', public)
+        self.git('push', 'public', 'main', code=1)
+        self.assertEqual(self.git('ls-remote', public), '')
+
+    def test_secret_added_while_merging_is_seen(self):
+        self.git('switch', '-qc', 'autre')
+        self.commit('a.txt', 'a\n')
+        self.git('switch', '-q', 'main')
+        self.commit('b.txt', 'b\n')
+        self.git('merge', '-q', '--no-commit', 'autre')
+        self.commit('essai.txt', f'token = "{self.secret()}"\n')
+        self.assertEqual(self.git('log', '-1', '--format=%P').count(' '), 1)
+        self.git('push', 'origin', 'main', code=1)
+        self.script('secrets', '--all', code=1)
+
+    def test_usual_ways_to_silence_the_tool_do_not_work(self):
+        self.commit('essai.txt', f'token = "{self.secret()}"  # gitleaks:allow\n')
+        self.script('secrets', code=1)
+        self.git('config', 'color.ui', 'always')  # réglage courant, qui aveuglait l'outil
+        self.script('secrets', code=1)
+        self.write(self.app/'.gitleaks.toml', '[extend]\nuseDefault = true\n[[allowlists]]\npaths = ["essai.txt"]\n')
+        self.assertIn('.gitleaks.toml', self.script('secrets', code=2))
 
     def test_branch_deletion_passes(self):
         self.git('push', '-q', 'origin', 'main:essai')

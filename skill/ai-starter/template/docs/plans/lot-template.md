@@ -12,4 +12,4 @@ Copier ce modèle dans `docs/plans/lots/NN-nom.md`. Une page suffit. Aucun secre
 
 ## Décisions prises en autonomie (option retenue, raison, retour en arrière possible)
 
-## Reste et reprise (prochaine action exacte)
+## Reste, questions à la personne et reprise (prochaine action exacte)
